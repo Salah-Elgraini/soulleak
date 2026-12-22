@@ -175,7 +175,7 @@
   hooks.removeDownload = async (t) => applyList(await call('removeDownload', { url: t.url }));
   hooks.isSaved = (id) => !!dl.saved[id];
   hooks.badge = (t) => (dl.saved[t.id] ? '<span class="src dl">✓</span>' : '');
-  async function download(t, quiet) {
+  async function download(t, quiet, failed) {
     if (!t || dl.saved[t.id] || dl.busy[t.id] != null) return !!dl.saved[t.id];
     dl.busy[t.id] = 0;
     if (!quiet) toast('Downloading ' + esc(t.title));
@@ -185,16 +185,29 @@
       dl.saved[t.id] = saved; dl.bytes += saved.bytes || 0;
       if (!quiet) toast('Downloaded ' + esc(t.title));
       return true;
-    } catch (e) { toast(`Couldn’t download “${esc(t.title)}”: ${esc(e && e.message || 'network error')}`); return false; }
+    } catch (e) {
+      const why = (e && e.message) || 'Network error';
+      if (failed) failed.push({ t, why, busy: !!e && e.code === 'BUSY' }); else toast(`Couldn’t download “${esc(t.title)}”: ${esc(why)}`);
+      return false;
+    }
     finally { delete dl.busy[t.id]; paintDownloads(true); }
   }
   hooks.downloadAll = async (list) => {
     const todo = list.filter((t) => t.source !== 'local' && !dl.saved[t.id]);
     if (!todo.length) { toast('Everything here is already on your phone'); return; }
     toast(`Downloading ${songs(todo.length)}. Keep Soulleak open.`);
-    let ok = 0;
-    for (const t of todo) if (await download(t, true)) ok += 1;
-    toast(`Downloaded ${ok} of ${songs(todo.length)}`);
+    let ok = 0; const failed = [];
+    for (const t of todo) {
+      if (await download(t, true, failed)) ok += 1;
+      if (failed.length && failed[failed.length - 1].busy) break; // no point in asking for hundreds more now
+    }
+    const busy = failed.some((f) => f.busy);
+    if (!failed.length || SL.sheetOpen()) { toast(`Downloaded ${ok} of ${songs(todo.length)}${busy ? '. SoundCloud wants a break: try the rest later' : ''}`); return; }
+    const lost = failed.filter((f) => !f.busy);
+    requestAnimationFrame(() => $('#toast').classList.remove('show')); // it would cover the list
+    SL.openSheet(`<div class="sheet-title">Downloaded ${ok} of ${songs(todo.length)}</div>
+      ${busy ? '<div class="sub">SoundCloud is limiting requests right now, so the rest will have to wait. Use Download all again in an hour or so: it only gets what’s missing.</div>' : ''}
+      ${lost.length ? `<div class="sub" style="margin-top:10px">${lost.length === 1 ? 'This one' : 'These'} couldn’t be saved:</div>${lost.slice(0, 100).map((f) => `<div class="fail"><b>${esc(f.t.title)}</b><span>${esc(f.why)}</span></div>`).join('')}` : ''}`, 'menu');
   };
   Soul.addListener('download', (p) => { if (dl.busy[p.id] != null) { dl.busy[p.id] = p.fraction; paintDownloads(); } });
   const onPage = (type) => { const d = SL.nav.stack[SL.nav.stack.length - 1]; return d && d.type === type; };

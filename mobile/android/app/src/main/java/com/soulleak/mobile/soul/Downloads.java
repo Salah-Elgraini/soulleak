@@ -146,7 +146,7 @@ public final class Downloads {
         }
         CANCELLED.remove(id);
         final File part = new File(dir, name(id) + ".part");
-        Extractor.Resolved r = Extractor.resolveTrack(track, false);
+        Extractor.Resolved r = resolvePatiently(track, id);
         String pieces = null;
         try {
             for (int attempt = 1; ; attempt++) {
@@ -185,7 +185,7 @@ public final class Downloads {
                         }
                         r = other;
                     } else {
-                        r = Extractor.resolveTrack(track, false);
+                        r = resolvePatiently(track, id);
                     }
                 }
             }
@@ -214,6 +214,24 @@ public final class Downloads {
             out.write(saved.toString().getBytes(StandardCharsets.UTF_8));
         }
         return saved;
+    }
+
+    /** When SoundCloud wants fewer requests, waits (longer each time) before asking again. */
+    private static Extractor.Resolved resolvePatiently(final JSObject track, final String id) throws Exception {
+        for (final int seconds : new int[] {5, 20, 60, 120}) {
+            try {
+                return Extractor.resolveTrack(track, false);
+            } catch (final SoundCloudSong.Busy e) {
+                Log.w("SoulPlayback", "SoundCloud is busy, waiting " + seconds + " s");
+                for (int i = 0; i < seconds; i++) {
+                    if (CANCELLED.contains(id)) {
+                        throw new IOException("Cancelled");
+                    }
+                    Thread.sleep(1000);
+                }
+            }
+        }
+        return Extractor.resolveTrack(track, false);
     }
 
     private static boolean refused(final Throwable e) {

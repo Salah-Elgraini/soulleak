@@ -317,10 +317,33 @@ public final class Extractor {
             CACHE.put(key, matched);
             return matched;
         }
+        if (key.startsWith("soundcloud.com/") || key.startsWith("api.soundcloud.com/")) {
+            return keep(key, askSoundCloud(url, refusedWays(key)));
+        }
         if (!key.startsWith("yt:")) {
             return keep(key, extract(url, refusedWays(key)));
         }
         return keep(key, askYouTube(url, key));
+    }
+
+    private static Resolved askSoundCloud(final String url, final Set<Integer> refused) throws Exception {
+        final SoundCloudSong s = SoundCloudSong.find(url, soundcloudKey(), refused, at -> {
+            final okhttp3.Request q = new okhttp3.Request.Builder().url(at)
+                    .header("User-Agent", NpDownloader.USER_AGENT).build();
+            try (okhttp3.Response a = NpDownloader.get().client().newCall(q).execute()) {
+                return new CloudClient.Reply(a.code(), a.body() == null ? "" : a.body().string());
+            }
+        });
+        final Resolved r = new Resolved();
+        r.pageUrl = url;
+        r.streamUrl = s.streamUrl;
+        r.hls = s.hls;
+        r.way = s.way;
+        r.title = s.title;
+        r.artist = cleanArtist(s.artist);
+        r.thumb = s.thumb;
+        r.duration = s.duration;
+        return r;
     }
 
     /** Asks YouTube in every way there is, the one that worked last first, until one has the song. */
@@ -364,6 +387,9 @@ public final class Extractor {
             return r;
         }
         // The extractor's own reason decides whether another upload is worth trying.
+        if (own[0] instanceof StreamInfo.StreamExtractException) {
+            throw new ContentNotAvailableException("YouTube has no playable audio for this song");
+        }
         if (own[0] != null && !(own[0] instanceof IOException)) {
             throw own[0];
         }
@@ -573,6 +599,23 @@ public final class Extractor {
         final String url = track.getString("url", "");
         try {
             return resolve(url, fresh);
+        } catch (final SoundCloudSong.Locked e) {
+            // The same song may be on YouTube. Only a close match counts: right name, artist and length.
+            final String title = track.getString("title", "");
+            if (TextUtils.isEmpty(title)) {
+                throw e;
+            }
+            try {
+                final Resolved other = firstPlayable((track.getString("artist", "") + " " + title).trim(),
+                        track.optLong("duration", 0), "", true, fresh);
+                Log.w("SoulPlayback", idFor(url) + ": " + e.getMessage() + ", using " + other.pageUrl);
+                CACHE.put(idFor(url), other);
+                return other;
+            } catch (final IOException network) {
+                throw network;
+            } catch (final Exception none) {
+                throw new Exception(e.getMessage() + ", and YouTube doesn't have a close match");
+            }
         } catch (final ContentNotAvailableException e) {
             final String title = track.getString("title", "");
             if (!url.contains("youtu") || TextUtils.isEmpty(title)) {

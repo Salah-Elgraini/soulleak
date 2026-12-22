@@ -949,7 +949,8 @@ public class PlaybackService extends MediaSessionService {
     /** The last song in the queue is playing: look for similar ones, if its lookup didn't bring any. */
     private void findRelated() {
         final String page = queue.get(index).getString("playUrl", "");
-        if (!autoplay || !currentRelated.isEmpty() || relatedFor == playToken || !page.contains("youtu")) {
+        if (!autoplay || !currentRelated.isEmpty() || relatedFor == playToken
+                || !(page.contains("youtu") || page.contains("soundcloud.com"))) {
             return;
         }
         final int token = playToken;

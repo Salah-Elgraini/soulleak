@@ -517,7 +517,8 @@ public class SoulPlugin extends Plugin {
                 });
                 call.resolve(saved);
             } catch (final Exception e) {
-                call.reject(e.getMessage() == null ? "Download failed" : e.getMessage(), e);
+                call.reject(e.getMessage() == null ? "Download failed" : e.getMessage(),
+                        e instanceof SoundCloudSong.Busy ? "BUSY" : "FAILED", e);
             }
         });
     }

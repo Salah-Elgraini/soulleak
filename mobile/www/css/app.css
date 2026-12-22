@@ -685,3 +685,5 @@ img.acc-av { object-fit: cover; }
 
 .news { margin: 14px 0 4px; padding-left: 20px; list-style: disc; line-height: 1.5; font-size: 14.5px; } .news li { margin: 5px 0; } .news li::marker { color: var(--accent); }
 .up-bar { margin: 14px 0 2px; } #up-say:empty { display: none; }
+
+.fail { padding: 10px 0; border-bottom: 1px solid var(--line); } .fail b { display: block; font-size: 14.5px; } .fail span { color: var(--muted); font-size: 13px; }
