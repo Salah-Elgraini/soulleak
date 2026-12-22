@@ -34,6 +34,7 @@ import com.google.common.util.concurrent.ListenableFuture;
 
 import org.json.JSONObject;
 
+import java.io.File;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
@@ -196,6 +197,33 @@ public class SoulPlugin extends Plugin {
         background(call, s -> {
             final JSObject r = new JSObject();
             r.put("id", Extractor.soundcloudKey());
+            return r;
+        });
+    }
+
+    // ------------------------------------------------------------ app updates
+
+    @PluginMethod
+    public void appInfo(final PluginCall call) {
+        background(call, s -> {
+            final JSObject r = new JSObject();
+            r.put("version", Updater.version(getContext()));
+            return r;
+        });
+    }
+
+    @PluginMethod
+    public void installUpdate(final PluginCall call) {
+        final String url = call.getString("url", "");
+        final String sha256 = call.getString("sha256", "");
+        background(call, s -> {
+            final File apk = Updater.fetch(getContext(), url, sha256, fraction -> {
+                final JSObject p = new JSObject();
+                p.put("fraction", fraction);
+                notifyListeners("update", p);
+            });
+            final JSObject r = new JSObject();
+            r.put("needsPermission", !Updater.install(getContext(), apk));
             return r;
         });
     }

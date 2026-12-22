@@ -1432,6 +1432,7 @@
       <div class="h2">App</div>
       <div class="settings">
         <button class="set-row" data-go="page:plugins" data-title="Plugins"><div class="grow"><div class="t">Plugins</div><div class="d">Small scripts that add to Soulleak</div></div>${icon('sparkles')}</button>
+        <button class="set-row" id="set-update"><div class="grow"><div class="t">Check for updates</div><div class="d" id="up-version">${hooks.appVersion && hooks.appVersion() ? 'You have ' + esc(hooks.appVersion()) : 'See if there’s a newer version'}</div></div>${icon('download')}</button>
         <button class="set-row" id="set-lang"><div class="grow"><div class="t">Language</div><div class="d">${{ en: 'English', ru: 'Русский', uk: 'Українська' }[settings.lang || 'en']}</div></div>${icon('edit')}</button>
         <button class="set-row" id="set-pip"><div class="grow"><div class="t">Floating mini player</div><div class="d">A small window over your game or any other app</div></div>${icon('copy')}</button>
         <button class="set-row" id="set-quit"><div class="grow"><div class="t">Quit Soulleak</div><div class="d">The song winds down like a record stopping</div></div>${icon('moon')}</button>
@@ -1451,6 +1452,7 @@
     $('#set-spotify').addEventListener('click', openSpotifySheet);
     bindGo(v);
     $('#set-lt').addEventListener('click', () => hooks.openTogether());
+    $('#set-update').addEventListener('click', () => hooks.checkUpdate());
     $('#set-lang').addEventListener('click', () => hooks.openLanguage());
     $('#set-pip').addEventListener('click', () => hooks.pip());
     $('#set-quit').addEventListener('click', () => hooks.quit());

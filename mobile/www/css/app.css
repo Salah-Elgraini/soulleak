@@ -682,3 +682,6 @@ img.acc-av { object-fit: cover; }
 .list-tools .find { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 0 12px; height: 42px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line); color: var(--muted); } .find:focus-within { border-color: color-mix(in srgb, var(--accent) 60%, transparent); }
 .find .ic { width: 17px; height: 17px; flex-shrink: 0; } .find input { flex: 1; min-width: 0; background: none; border: 0; outline: 0; color: var(--text); font: inherit; font-size: 14px; }
 @media (max-width: 420px) { .detail-actions { gap: 8px; } .detail-actions .btn { padding-left: 16px; padding-right: 16px; } .detail-actions .btn[aria-label] { padding-left: 13px; padding-right: 13px; } }
+
+.news { margin: 14px 0 4px; padding-left: 20px; list-style: disc; line-height: 1.5; font-size: 14.5px; } .news li { margin: 5px 0; } .news li::marker { color: var(--accent); }
+.up-bar { margin: 14px 0 2px; } #up-say:empty { display: none; }

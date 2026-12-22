@@ -18,6 +18,7 @@ The Soulleak music client, rebuilt as a standalone Android app. It needs no PC, 
 - **Accounts**: several accounts on one phone, each with its own library, history, stats and rank. **Import a desktop account** from its `.rfacc` export (playlists, liked songs, history, listening time and rank come over; local files don't).
 - **Spotify**: search Spotify and see Spotify playlists in Soul Search after connecting with your own free Spotify developer Client ID (same as desktop). **Import a Spotify playlist or album by link** works without connecting (first 100 songs). Spotify songs play from their YouTube Music match.
 - **8D audio** preset and slider (the song circles your head; best on headphones).
+- **In-app updates**: when a newer `android-v*` release is on GitHub, the app offers to download and install it.
 - **Sleep timer**, 9 accent themes taken from the logo variants, and a copy/paste **backup** to move your library and stats to another phone.
 
 ## How it works
@@ -51,6 +52,14 @@ base64 -w0 soulleak.jks   # copy the output
 ```
 
 Then add these repository secrets: `SOULLEAK_KEYSTORE_BASE64` (that output), `SOULLEAK_KEYSTORE_PASSWORD`, `SOULLEAK_KEY_ALIAS` (`soulleak`), and `SOULLEAK_KEY_PASSWORD`. Keep the `.jks` file safe and out of git.
+
+### Publishing a new version
+
+1. Raise `versionCode` (the number after `?:`) and `versionName` in `android/app/build.gradle`.
+2. Build the release APK **with the same signing key as before**, and create a GitHub release tagged `android-v` + that `versionName`, with the `.apk` attached.
+3. List the changes under **What's new** in the notes: the app shows them in its update prompt.
+
+The repo it checks is set in `www/js/update.js` and `soul/Updater.java`.
 
 ### Locally
 

@@ -57,6 +57,8 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- In-app updates: Android still asks before anything is installed -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- "On this phone": asked for only when that screen is opened -->
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
