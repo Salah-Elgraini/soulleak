@@ -78,7 +78,7 @@ Open `www/index.html` in a desktop browser with the device toolbar set to a phon
 - **Downloads** for offline listening, and **music files already on the phone**.
 - **Imports** of Spotify Liked Songs and `.json` playlist files. **Export** playlists as JSON, **merge** and split playlists.
 - **Soul Playback**, the monthly (and yearly) recap.
-- **Listen Together** with friends on phone or PC. It uses the desktop module, so rooms are shared. Copy the desktop repo's private `src/renderer/lt-relay.js` over `www/js/lt-relay.js` so friends on mobile data can connect too, but never commit that file: it holds a private login.
+- **Listen Together** with friends on phone or PC. It uses the desktop module, so rooms are shared. Copy the desktop repo's private `src/renderer/lt-relay.js` to `www/js/lt-relay.js` so friends on mobile data can connect too. Git ignores that file, because it holds a private login.
 - **Accounts** can be exported back to `.rfacc` for the desktop app, and can have a picture.
 - **Fullscreen** with a beat wave and lyric fonts and colors, **wallpaper**, own accent color, glow, custom CSS, **plugins**, Russian and Ukrainian, a **floating mini player** (picture-in-picture), and a Quit that winds the song down.
 

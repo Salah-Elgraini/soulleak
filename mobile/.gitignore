@@ -2,3 +2,9 @@ node_modules/
 dist/
 *.jks
 *.keystore
+
+# Private: the Listen Together relay login. The app works without this file.
+www/js/lt-relay.js
+*.rfacc
+*.apk
+local.properties
