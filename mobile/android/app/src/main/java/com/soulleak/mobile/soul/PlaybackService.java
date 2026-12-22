@@ -419,7 +419,7 @@ public class PlaybackService extends MediaSessionService {
             if (!wanted.getAsBoolean()) {
                 throw e;
             }
-            return Extractor.resolveTrack(track, false);
+            return Extractor.resolveAnyway(track);
         }
     }
 

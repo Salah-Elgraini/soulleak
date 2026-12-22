@@ -8,9 +8,13 @@ import java.io.IOException;
 import java.net.URLEncoder;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Finds a SoundCloud song's audio with two requests: one for the song, one for the best format's address. The
@@ -24,14 +28,22 @@ final class SoundCloudSong {
     }
 
     /** SoundCloud wants fewer requests for a while. The song itself is fine: wait and ask again. */
-    static final class Busy extends IOException {
+    static class Busy extends IOException {
         Busy() {
             super("SoundCloud is limiting requests right now. Try again in a while");
         }
     }
 
+    /** 401 or 403: the key is out of date, or it is really {@link Busy}. A new key tells which. */
+    static final class KeyRefused extends Busy { }
+
     /** This song can't be played from SoundCloud, however often it is asked. */
     static final class Locked extends Exception {
+        /** What SoundCloud says the song is, for finding it elsewhere: "" and 0 if it doesn't. */
+        String title = "";
+        String artist = "";
+        long duration;
+
         Locked(final String why) {
             super(why);
         }
@@ -44,7 +56,10 @@ final class SoundCloudSong {
         int rank;
     }
 
+    private static final Pattern NUMBER = Pattern.compile("tracks(?:/|:|%3A)+(\\d{5,})", Pattern.CASE_INSENSITIVE);
+
     String streamUrl;
+    String page;
     boolean hls;
     int way;
     String title;
@@ -58,8 +73,10 @@ final class SoundCloudSong {
     static SoundCloudSong find(final String page, final String key, final Set<Integer> refused, final Get http)
             throws Exception {
         final String clean = page.replaceFirst("[?#].*$", "").replaceFirst("^https?://(www\\.|m\\.)?", "https://");
-        final CloudClient.Reply r = http.get("https://api-v2.soundcloud.com/resolve?url=" + enc(clean)
-                + "&client_id=" + enc(key));
+        final Matcher number = NUMBER.matcher(clean);
+        final CloudClient.Reply r = http.get((number.find()
+                ? "https://api-v2.soundcloud.com/tracks/" + number.group(1) + "?"
+                : "https://api-v2.soundcloud.com/resolve?url=" + enc(clean) + "&") + "client_id=" + enc(key));
         if (r.status == 404) {
             throw new Locked("This song isn't on SoundCloud any more");
         }
@@ -68,14 +85,71 @@ final class SoundCloudSong {
         if (!"track".equals(t.optString("kind", "track"))) {
             throw new Locked("That SoundCloud link isn't a song");
         }
-        final String policy = t.optString("policy", "");
-        if ("BLOCK".equals(policy)) {
-            throw new Locked("SoundCloud doesn't offer this song in your country");
+        try {
+            return open(t, page, key, refused, http);
+        } catch (final Locked e) {
+            // Labels upload other people's songs, and a preview says it is 30 s long: use the full details.
+            e.title = text(t, "title");
+            e.artist = publisher(t).isEmpty() ? uploader(t) : publisher(t);
+            e.duration = seconds(t);
+            throw e;
         }
-        if ("SNIP".equals(policy)) {
-            throw new Locked("SoundCloud only plays a preview of this song without Go+");
-        }
+    }
 
+    /** Another upload of a song on SoundCloud, or null. Covers, edits and other lengths don't count. */
+    static SoundCloudSong search(final String title, final String artist, final long duration, final Set<String> skip,
+                                 final String key, final Get http) throws Exception {
+        final String q = (artist.isEmpty() ? "" : artist + " - ") + title;
+        final CloudClient.Reply r = http.get("https://api-v2.soundcloud.com/search/tracks?q=" + enc(q)
+                + "&limit=12&client_id=" + enc(key));
+        check(r.status);
+        final JSONArray all = parse(r.text).optJSONArray("collection");
+        final List<JSONObject> found = new ArrayList<>();
+        final Map<JSONObject, Double> scores = new HashMap<>();
+        for (int i = 0; all != null && i < all.length(); i++) {
+            final JSONObject t = all.optJSONObject(i);
+            if (t == null || "SNIP".equals(t.optString("policy", "")) || t.optLong("duration", 0) <= 30000
+                    || skip.contains(text(t, "permalink_url").replaceFirst("^https?://(www\\.|m\\.)?", ""))) {
+                continue;
+            }
+            final double length = t.optLong("duration", 0) / 1000.0;
+            final double score = SongMatch.score(title, artist, duration, text(t, "title"),
+                    publisher(t).isEmpty() ? uploader(t) : publisher(t), length);
+            if (score >= SongMatch.MIN_SOUNDCLOUD && SongMatch.notPlain(title, artist, duration, text(t, "title"),
+                    uploader(t), publisher(t), length).isEmpty()) {
+                found.add(t);
+                scores.put(t, score);
+            }
+        }
+        Collections.sort(found, (x, y) -> Double.compare(scores.get(y), scores.get(x)));
+        for (int i = 0; i < found.size() && i < 3; i++) {
+            try {
+                return open(found.get(i), text(found.get(i), "permalink_url"), key, Collections.<Integer>emptySet(), http);
+            } catch (final Locked next) {
+                // this one is locked too
+            }
+        }
+        return null;
+    }
+
+    private static String text(final JSONObject o, final String name) {
+        return o == null || o.isNull(name) ? "" : o.optString(name, "").trim();
+    }
+
+    private static String uploader(final JSONObject t) {
+        return text(t.optJSONObject("user"), "username");
+    }
+
+    private static String publisher(final JSONObject t) {
+        return text(t.optJSONObject("publisher_metadata"), "artist");
+    }
+
+    private static long seconds(final JSONObject t) {
+        return Math.round(Math.max(t.optLong("full_duration", 0), t.optLong("duration", 0)) / 1000.0);
+    }
+
+    private static SoundCloudSong open(final JSONObject t, final String page, final String key,
+                                       final Set<Integer> refused, final Get http) throws Exception {
         final List<Format> formats = new ArrayList<>();
         boolean locked = false;
         final JSONObject media = t.optJSONObject("media");
@@ -84,7 +158,7 @@ final class SoundCloudSong {
             final JSONObject c = all.optJSONObject(i);
             final JSONObject how = c == null ? null : c.optJSONObject("format");
             final String protocol = how == null ? "" : how.optString("protocol", "");
-            if (protocol.contains("encrypted")) {
+            if ((protocol + (c == null ? "" : c.optString("url", ""))).matches("(?i).*(encrypted|/(cbcs|ctr|cenc)/).*")) {
                 locked = true;
                 continue;
             }
@@ -101,7 +175,10 @@ final class SoundCloudSong {
             formats.add(f);
         }
         if (formats.isEmpty()) {
-            throw new Locked(locked ? "SoundCloud locks this song with copy protection"
+            final String policy = t.optString("policy", "");
+            throw new Locked("BLOCK".equals(policy) ? "SoundCloud doesn't offer this song in your country"
+                    : "SNIP".equals(policy) ? "SoundCloud only plays a preview of this song without Go+"
+                    : locked ? "SoundCloud locks this song with copy protection"
                     : "SoundCloud has no playable audio for this song");
         }
         Collections.sort(formats, (a, b) -> Integer.compare(b.rank, a.rank));
@@ -115,11 +192,13 @@ final class SoundCloudSong {
             }
             check(a.status);
             final String address = parse(a.text).optString("url", "");
-            if (address.isEmpty()) {
-                continue;
+            if (address.isEmpty() || address.contains("/preview/") || address.contains("cf-preview-media")
+                    || address.matches("(?i).*/(cbcs|ctr|cenc)/.*")) {
+                continue; // only 30 seconds of it, or locked
             }
             final SoundCloudSong s = new SoundCloudSong();
             s.streamUrl = address;
+            s.page = page;
             s.hls = f.hls;
             s.way = f.id;
             s.title = t.optString("title", "");
@@ -130,7 +209,7 @@ final class SoundCloudSong {
                 art = user.optString("avatar_url", "");
             }
             s.thumb = art.replace("-large.", "-t500x500.");
-            s.duration = Math.round(t.optLong("full_duration", t.optLong("duration", 0)) / 1000.0);
+            s.duration = seconds(t);
             return s;
         }
         throw new Locked("SoundCloud refused to give this song's audio");
@@ -143,11 +222,11 @@ final class SoundCloudSong {
     }
 
     private static void check(final int status) throws IOException {
-        if (status == 429 || status == 403) {
+        if (status == 429) {
             throw new Busy();
         }
-        if (status == 401) {
-            throw new IOException("SoundCloud changed its key. Close Soulleak and open it again");
+        if (status == 401 || status == 403) {
+            throw new KeyRefused();
         }
         if (status < 200 || status > 299) {
             throw new IOException("SoundCloud returned " + status);

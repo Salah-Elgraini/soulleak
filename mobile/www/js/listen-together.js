@@ -16,7 +16,7 @@
   const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
   const CODE_LEN = 6;
   const NAME_KEY = 'soulleak_lt_name';
-  const CONNECT_TIMEOUT_MS = 15000;
+  const CONNECT_TIMEOUT_MS = 25000; // mobile data can need a relay, which takes longer
   const DRIFT_CHECK_MS = 2000;
   const GUEST_DRIFT_S = 2;
   const HOST_DRIFT_S = 1.5;
@@ -349,14 +349,14 @@
     { urls: 'stun:stun.cloudflare.com:3478' },
     { urls: 'stun:stun.relay.metered.ca:80' },
   ];
-  // The relay login lives in lt-relay.js, which is not in git (see .gitignore); without it there's no relay fallback.
+  // The desktop app's relay login is its author's, so it isn't here. PeerJS's own public relays, the ones the library
+  // uses by default, stand in. Only one of two apps needs a relay. Your own relay login can go in lt-relay.js.
   const RELAY_LOGIN = window.SoulleakRelayLogin && window.SoulleakRelayLogin.username ? window.SoulleakRelayLogin : null;
-  const RELAY_SERVERS = RELAY_LOGIN ? [
-    'turn:global.relay.metered.ca:80',
-    'turn:global.relay.metered.ca:80?transport=tcp',
-    'turn:global.relay.metered.ca:443',
-    'turns:global.relay.metered.ca:443?transport=tcp',
-  ].map((urls) => ({ urls, username: RELAY_LOGIN.username, credential: RELAY_LOGIN.credential })) : [];
+  const RELAY_SERVERS = [{ urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' }];
+  if (RELAY_LOGIN) RELAY_SERVERS.unshift({
+    urls: RELAY_LOGIN.urls || ['turn:global.relay.metered.ca:80', 'turn:global.relay.metered.ca:80?transport=tcp', 'turn:global.relay.metered.ca:443', 'turns:global.relay.metered.ca:443?transport=tcp'],
+    username: RELAY_LOGIN.username, credential: RELAY_LOGIN.credential
+  });
 
   function newPeer(id) {
     if (typeof window.Peer !== 'function') throw new Error('PeerJS is missing');
@@ -364,7 +364,7 @@
     return id ? new window.Peer(id, opts) : new window.Peer(opts);
   }
 
-  const BLOCKED_MSG = "Found the room, but couldn't connect to it, even through Soulleak's relay. Check that you're both online, then try again (or try another network).";
+  const BLOCKED_MSG = "Found the room, but your networks won't connect to each other. Try again with at least one of you on Wi-Fi.";
 
   function startRoom(attempt = 0) {
     if (room) return;

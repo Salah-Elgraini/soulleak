@@ -216,9 +216,15 @@ public final class Downloads {
         return saved;
     }
 
-    /** When SoundCloud wants fewer requests, waits (longer each time) before asking again. */
+    /** Until then, SoundCloud has already shown that waiting doesn't help. */
+    private static volatile long busyUntil;
+
+    /** When SoundCloud wants fewer requests, waits (longer each time) before asking again, then tries YouTube. */
     private static Extractor.Resolved resolvePatiently(final JSObject track, final String id) throws Exception {
-        for (final int seconds : new int[] {5, 20, 60, 120}) {
+        for (final int seconds : new int[] {5, 20, 60}) {
+            if (System.currentTimeMillis() < busyUntil) {
+                break;
+            }
             try {
                 return Extractor.resolveTrack(track, false);
             } catch (final SoundCloudSong.Busy e) {
@@ -231,7 +237,12 @@ public final class Downloads {
                 }
             }
         }
-        return Extractor.resolveTrack(track, false);
+        try {
+            return Extractor.resolveAnyway(track);
+        } catch (final SoundCloudSong.Busy e) {
+            busyUntil = System.currentTimeMillis() + 10 * 60_000;
+            throw e;
+        }
     }
 
     private static boolean refused(final Throwable e) {

@@ -34,6 +34,7 @@ import org.schabi.newpipe.extractor.stream.VideoStream;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -326,16 +327,62 @@ public final class Extractor {
         return keep(key, askYouTube(url, key));
     }
 
-    private static Resolved askSoundCloud(final String url, final Set<Integer> refused) throws Exception {
-        final SoundCloudSong s = SoundCloudSong.find(url, soundcloudKey(), refused, at -> {
-            final okhttp3.Request q = new okhttp3.Request.Builder().url(at)
-                    .header("User-Agent", NpDownloader.USER_AGENT).build();
-            try (okhttp3.Response a = NpDownloader.get().client().newCall(q).execute()) {
-                return new CloudClient.Reply(a.code(), a.body() == null ? "" : a.body().string());
+    private interface WithKey {
+        SoundCloudSong ask(String key) throws Exception;
+    }
+
+    private static final SoundCloudSong.Get SOUNDCLOUD = at -> {
+        final okhttp3.Request q = new okhttp3.Request.Builder().url(at)
+                .header("User-Agent", NpDownloader.USER_AGENT).build();
+        try (okhttp3.Response a = NpDownloader.get().client().newCall(q).execute()) {
+            return new CloudClient.Reply(a.code(), a.body() == null ? "" : a.body().string());
+        }
+    };
+
+    private static volatile String freshKey;
+    private static long keyAskedAt;
+
+    /** SoundCloud changes its key now and then: a refused one is replaced, and the question asked again. */
+    private static SoundCloudSong withKey(final WithKey question) throws Exception {
+        final String key = soundcloudKey();
+        try {
+            return question.ask(key);
+        } catch (final SoundCloudSong.KeyRefused e) {
+            final String other = newKey(key);
+            if (other.equals(key)) {
+                throw e;
             }
-        });
+            return question.ask(other);
+        }
+    }
+
+    private static synchronized String newKey(final String old) {
+        if (freshKey != null && !freshKey.equals(old)) {
+            return freshKey; // another song just got it
+        }
+        if (System.currentTimeMillis() - keyAskedAt < 2 * 60_000) {
+            return old;
+        }
+        keyAskedAt = System.currentTimeMillis();
+        try {
+            final String found = SoundCloudKey.find(SOUNDCLOUD);
+            if (found != null) {
+                freshKey = found;
+                return found;
+            }
+        } catch (final IOException e) {
+            Log.w("SoulPlayback", "no new SoundCloud key: " + e.getMessage());
+        }
+        return old;
+    }
+
+    private static Resolved askSoundCloud(final String url, final Set<Integer> refused) throws Exception {
+        return playable(withKey(key -> SoundCloudSong.find(url, key, refused, SOUNDCLOUD)));
+    }
+
+    private static Resolved playable(final SoundCloudSong s) {
         final Resolved r = new Resolved();
-        r.pageUrl = url;
+        r.pageUrl = s.page;
         r.streamUrl = s.streamUrl;
         r.hls = s.hls;
         r.way = s.way;
@@ -499,16 +546,64 @@ public final class Extractor {
         return ways;
     }
 
-    /** Another upload of the same YouTube song, for when every address of the usual one is refused. */
+    /** Another upload of a song, for when every address of the usual one is refused. Null if there is none. */
     public static Resolved otherUpload(final JSObject track, final String notThisPage) throws Exception {
         init();
-        final String title = track.getString("title", "");
-        if (TextUtils.isEmpty(title) || !idFor(notThisPage).startsWith("yt:")) {
+        return elsewhere(track.getString("title", ""), track.getString("artist", ""), track.optLong("duration", 0),
+                new HashSet<>(Arrays.asList(idFor(track.getString("url", "")), idFor(notThisPage))), true, false);
+    }
+
+    /**
+     * Looks for the same song in other uploads, like the desktop app does: YouTube Music and YouTube first, then
+     * SoundCloud.
+     *
+     * @param skip uploads (see {@link #idFor}) already known not to work
+     */
+    private static Resolved elsewhere(final String title, final String artist, final long length,
+                                      final Set<String> skip, final boolean soundcloud, final boolean fresh) {
+        if (TextUtils.isEmpty(title)) {
             return null;
         }
-        final String artist = track.getString("artist", "").split(",")[0];
-        return firstPlayable((artist + " " + title).trim(), track.optLong("duration", 0),
-                idFor(notThisPage), true, false);
+        final long duration = length <= 31 ? 0 : length; // 30 s is a preview's length, not the song's
+        final Map<StreamInfoItem, Double> scores = new LinkedHashMap<>();
+        final Set<String> seen = new HashSet<>(skip);
+        for (final String filter : new String[] {"music_songs", "videos"}) {
+            try {
+                final SearchQueryHandler h = ServiceList.YouTube.getSearchQHFactory()
+                        .fromQuery(SongMatch.query(artist, title), Collections.singletonList(filter), "");
+                int n = 0;
+                for (final InfoItem it : SearchInfo.getInfo(ServiceList.YouTube, h).getRelatedItems()) {
+                    if (it instanceof StreamInfoItem && n++ < 12 && seen.add(idFor(it.getUrl()))) {
+                        final StreamInfoItem s = (StreamInfoItem) it;
+                        final double score = SongMatch.score(title, artist, duration, s.getName(),
+                                s.getUploaderName() == null ? "" : cleanArtist(s.getUploaderName()), s.getDuration());
+                        if (score >= SongMatch.MIN) {
+                            scores.put(s, score);
+                        }
+                    }
+                }
+            } catch (final Exception e) {
+                Log.w("SoulPlayback", "search for another upload: " + e.getMessage());
+            }
+        }
+        final List<StreamInfoItem> found = new ArrayList<>(scores.keySet());
+        Collections.sort(found, (x, y) -> Double.compare(scores.get(y), scores.get(x)));
+        for (int i = 0; i < found.size() && i < 3; i++) {
+            try {
+                return resolve(found.get(i).getUrl(), fresh);
+            } catch (final Exception e) {
+                Log.w("SoulPlayback", found.get(i).getUrl() + " instead: " + e.getMessage());
+            }
+        }
+        if (soundcloud) {
+            try {
+                final SoundCloudSong s = withKey(key -> SoundCloudSong.search(title, artist, duration, skip, key, SOUNDCLOUD));
+                return s == null ? null : playable(s);
+            } catch (final Exception e) {
+                Log.w("SoulPlayback", "SoundCloud search for another upload: " + e.getMessage());
+            }
+        }
+        return null;
     }
 
     /** The current address of this song doesn't work: drop it, and ask another way next time. */
@@ -564,7 +659,8 @@ public final class Extractor {
     /** The key SoundCloud's own website uses, for reading public profiles. */
     public static String soundcloudKey() throws Exception {
         init();
-        return SoundcloudParsingHelper.clientId();
+        final String fresh = freshKey;
+        return fresh != null ? fresh : SoundcloudParsingHelper.clientId();
     }
 
     /** Songs like this one, for autoplay. */
@@ -595,42 +691,45 @@ public final class Extractor {
         }
     }
 
+    /** Like {@link #resolveTrack}, but doesn't wait for SoundCloud: YouTube's upload will do if it is busy. */
+    public static Resolved resolveAnyway(final JSObject track) throws Exception {
+        try {
+            return resolveTrack(track, false);
+        } catch (final SoundCloudSong.Busy e) {
+            final Resolved other = elsewhere(track.getString("title", ""), track.getString("artist", ""),
+                    track.optLong("duration", 0), Collections.singleton(idFor(track.getString("url", ""))), false, false);
+            if (other == null) {
+                throw e;
+            }
+            return other;
+        }
+    }
+
     private static Resolved lookUp(final JSObject track, final boolean fresh) throws Exception {
         final String url = track.getString("url", "");
         try {
             return resolve(url, fresh);
-        } catch (final SoundCloudSong.Locked e) {
-            // The same song may be on YouTube. Only a close match counts: right name, artist and length.
-            final String title = track.getString("title", "");
-            if (TextUtils.isEmpty(title)) {
-                throw e;
+        } catch (final IOException network) {
+            throw network;
+        } catch (final Exception e) {
+            String title = track.getString("title", "");
+            String artist = track.getString("artist", "");
+            long duration = track.optLong("duration", 0);
+            if (e instanceof SoundCloudSong.Locked) {
+                final SoundCloudSong.Locked real = (SoundCloudSong.Locked) e;
+                title = real.title.isEmpty() ? title : real.title;
+                artist = real.artist.isEmpty() ? artist : real.artist;
+                duration = real.duration > 31 ? real.duration : duration;
             }
-            try {
-                final Resolved other = firstPlayable((track.getString("artist", "") + " " + title).trim(),
-                        track.optLong("duration", 0), "", true, fresh);
-                Log.w("SoulPlayback", idFor(url) + ": " + e.getMessage() + ", using " + other.pageUrl);
-                CACHE.put(idFor(url), other);
-                return other;
-            } catch (final IOException network) {
-                throw network;
-            } catch (final Exception none) {
-                throw new Exception(e.getMessage() + ", and YouTube doesn't have a close match");
+            final Resolved other = url.startsWith("content:") ? null : elsewhere(title, artist, duration,
+                    Collections.singleton(idFor(url)), true, fresh);
+            if (other == null) {
+                throw new Exception((url.contains("youtu") ? "YouTube refused it: " : "") + e.getMessage()
+                        + ". No other upload matches it");
             }
-        } catch (final ContentNotAvailableException e) {
-            final String title = track.getString("title", "");
-            if (!url.contains("youtu") || TextUtils.isEmpty(title)) {
-                throw e;
-            }
-            try {
-                final Resolved other = firstPlayable((track.getString("artist", "") + " " + title).trim(),
-                        track.optLong("duration", 0), idFor(url), true, fresh);
-                CACHE.put(idFor(url), other);
-                return other;
-            } catch (final IOException network) {
-                throw network;
-            } catch (final Exception none) {
-                throw new Exception("YouTube refused it: " + e.getMessage());
-            }
+            Log.w("SoulPlayback", idFor(url) + ": " + e.getMessage() + ", using " + other.pageUrl);
+            CACHE.put(idFor(url), other);
+            return other;
         }
     }
 

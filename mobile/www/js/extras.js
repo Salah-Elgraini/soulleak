@@ -196,10 +196,11 @@
     const todo = list.filter((t) => t.source !== 'local' && !dl.saved[t.id]);
     if (!todo.length) { toast('Everything here is already on your phone'); return; }
     toast(`Downloading ${songs(todo.length)}. Keep Soulleak open.`);
-    let ok = 0; const failed = [];
+    let ok = 0, refused = 0; const failed = [];
     for (const t of todo) {
-      if (await download(t, true, failed)) ok += 1;
-      if (failed.length && failed[failed.length - 1].busy) break; // no point in asking for hundreds more now
+      const n = failed.length;
+      if (await download(t, true, failed)) { ok += 1; refused = 0; } else if (failed.length > n && failed[n].busy) refused += 1; else refused = 0;
+      if (refused >= 5) break; // no point in asking for hundreds more now
     }
     const busy = failed.some((f) => f.busy);
     if (!failed.length || SL.sheetOpen()) { toast(`Downloaded ${ok} of ${songs(todo.length)}${busy ? '. SoundCloud wants a break: try the rest later' : ''}`); return; }
@@ -616,14 +617,30 @@
   const ltPing = () => { ['timeupdate', 'playing'].forEach((n) => el.dispatchEvent(new Event(n))); LT.notify('state'); };
   hooks.track.push(ltPing); hooks.state.push(ltPing); hooks.seek.push(() => el.dispatchEvent(new Event('seeked')));
   let held = false;
+  // Songs without a link of their own (from Spotify, Deezer, Apple Music) are shared by name, and each app finds them.
+  // Their id must stay the same while the song loads, or the room would take it for a new song each time.
+  function ltTrack(t) {
+    if (!t) return null;
+    if (t.lt || !/^m:|^sp:/.test(t.id || '')) { const d = toDesktopTrack(t); if (!d.unmatched) return d; }
+    const d = toDesktopTrack(Object.assign({}, t, { playUrl: '', url: '' })); delete d.unmatched;
+    if (!/^sp:/.test(t.id || '')) { let h = 2166136261; for (const c of String(t.id || t.title)) h = Math.imul(h ^ c.codePointAt(0), 16777619); d.id = 'sp_m' + (h >>> 0).toString(16).padStart(8, '0'); }
+    return d;
+  }
+  // A SoundCloud song from the desktop app may only have its number.
+  function ltSoundCloud(d) {
+    const n = d.platform === 'soundcloud' && ((String(d.url || '').match(/tracks(?:\/|:|%3A)+(\d{5,})/i) || [])[1] || (!d.url && /^\d{5,}$/.test(d.id) && d.id));
+    return n ? { id: 'api.soundcloud.com/tracks/' + n, url: 'https://api.soundcloud.com/tracks/' + n, title: d.title || '', artist: d.artist || '', duration: Number(d.duration) || 0, thumb: d.thumbnail || d.cover || '', source: 'soundcloud' } : null;
+  }
   LT.attach({
     audio: () => el,
-    getTrack: () => { const t = current(); if (!t) return null; const d = toDesktopTrack(t); return d.unmatched ? null : d; },
+    getTrack: () => ltTrack(current()),
     isPlaying: () => SL.P.playing || SL.P.ended, // a guest whose song just ended is waiting for the host, not paused
     isLoading: () => SL.P.buffering,
     playTrack: (d) => {
-      const t = SL.fromDesktopTrack(d); if (!t) return null;
+      const t = ltSoundCloud(d) || SL.fromDesktopTrack(d); if (!t) return null;
       t.lt = { id: String(d.id), platform: d.platform, url: d.url || '' };
+      // Already in the queue: it goes by the room's name for it from now on, or the two apps would never agree.
+      const i = SL.Q.tracks.findIndex((x) => x.id === t.id); if (i >= 0) SL.Q.tracks[i] = Object.assign({}, SL.Q.tracks[i], { lt: t.lt });
       return SL.playInserted(t);
     },
     play: () => { SL.P.playing = true; return call('play'); }, pause: () => { SL.P.playing = false; call('pause'); },
