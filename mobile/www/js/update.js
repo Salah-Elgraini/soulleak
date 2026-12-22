@@ -81,10 +81,17 @@
   }
   Soul.addListener('update', (p) => { const b = $('#up-bar .bar span'); if (b) b.style.width = Math.round((p.fraction || 0) * 100) + '%'; });
 
+  // The first start after an update says so. (1.3.0 didn't note its version, but it did note when it checked.)
+  function welcome() {
+    const was = raw.get('sl_version', st.checked ? '1.3.0' : '');
+    raw.set('sl_version', mine);
+    if (was && newer(mine, was)) setTimeout(() => toast(`Soulleak is now ${esc(mine)}`), 1500);
+  }
+
   hooks.checkUpdate = () => check(true);
   hooks.appVersion = () => mine;
   window.addEventListener('load', () => {
-    Soul.appInfo().then((i) => { mine = i.version || ''; const d = $('#up-version'); if (d) d.textContent = 'You have ' + mine; }).catch(() => {});
+    Soul.appInfo().then((i) => { mine = i.version || ''; const d = $('#up-version'); if (d) d.textContent = 'You have ' + mine; welcome(); }).catch(() => {});
     setTimeout(() => check(false), 6000);
     setInterval(() => { if (!document.hidden) check(false); }, 5 * 60000);
   });
