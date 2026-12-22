@@ -1,0 +1,23 @@
+{
+  "name": "soulleak-mobile",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Soulleak for Android",
+  "license": "MIT",
+  "scripts": {
+    "sync": "cap sync android",
+    "open": "cap open android",
+    "apk": "cap sync android && cd android && ./gradlew assembleDebug"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/splash-screen": "^9.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.0",
+    "@fontsource/bricolage-grotesque": "^5.3.2",
+    "@fontsource/instrument-sans": "^5.3.1"
+  }
+}

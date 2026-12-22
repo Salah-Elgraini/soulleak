@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#000000">
+  <meta name="color-scheme" content="dark">
+  <link rel="icon" href="assets/icon.png">
+  <title>Soulleak</title>
+  <link rel="stylesheet" href="css/fonts.css">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <div id="app">
+    <header class="topbar" id="topbar">
+      <button class="icon-btn back hidden" id="back" aria-label="Back"></button>
+      <div class="brand" id="brand">
+        <svg class="drop" viewBox="0 0 64 80" aria-hidden="true"><defs><linearGradient id="dropg" x1="0.2" y1="0" x2="0.8" y2="1"><stop offset="0" stop-color="var(--accent-soft)"/><stop offset="0.55" stop-color="var(--accent)"/><stop offset="1" stop-color="var(--accent-2)"/></linearGradient></defs><path d="M32 2C32 2 6 30 6 52A26 26 0 0 0 58 52C58 30 32 2 32 2Z" fill="url(#dropg)"/></svg>
+        <span class="brand-name">Soulleak</span>
+      </div>
+      <h1 class="top-title" id="top-title"></h1>
+      <button class="rank-chip" id="rank-chip" aria-label="Your rank"></button>
+    </header>
+
+    <main id="views">
+      <section class="view active" id="view-home" data-tab="home"></section>
+      <section class="view" id="view-search" data-tab="search"></section>
+      <section class="view" id="view-library" data-tab="library"></section>
+      <section class="view" id="view-you" data-tab="you"></section>
+      <section class="view" id="view-detail"></section>
+    </main>
+
+    <div class="mini hidden" id="mini">
+      <div class="mini-progress"><span id="mini-bar"></span></div>
+      <img class="mini-cover" id="mini-cover" alt="">
+      <div class="mini-meta">
+        <div class="mini-title" id="mini-title"></div>
+        <div class="mini-artist" id="mini-artist"></div>
+      </div>
+      <button class="icon-btn" id="mini-like" aria-label="Like"></button>
+      <button class="icon-btn mini-play" id="mini-play" aria-label="Play"></button>
+    </div>
+
+    <nav class="tabbar" id="tabbar">
+      <button class="tab active" data-tab="home"><i data-icon="home"></i><span>Home</span></button>
+      <button class="tab" data-tab="search"><i data-icon="search"></i><span>Search</span></button>
+      <button class="tab" data-tab="library"><i data-icon="library"></i><span>Library</span></button>
+      <button class="tab" data-tab="you"><i data-icon="user"></i><span>You</span></button>
+    </nav>
+
+    <!-- Now playing -->
+    <div class="player" id="player" aria-hidden="true">
+      <div class="player-glow" id="player-glow"></div>
+      <div class="player-inner">
+        <div class="player-top">
+          <button class="icon-btn" id="player-close" aria-label="Close"></button>
+          <div class="player-from">
+            <span class="kicker">Playing from</span>
+            <span id="player-from"></span>
+          </div>
+          <button class="icon-btn" id="player-more" aria-label="More"></button>
+        </div>
+
+        <div class="player-stage" id="player-stage">
+          <div class="cover-wrap" id="cover-wrap">
+            <img class="cover" id="player-cover" alt="">
+            <div class="cover-spinner hidden" id="cover-spinner"></div>
+          </div>
+          <div class="lyrics hidden" id="lyrics"></div>
+        </div>
+
+        <div class="player-meta">
+          <div class="player-text">
+            <div class="player-title" id="player-title"></div>
+            <div class="player-artist" id="player-artist"></div>
+            <div class="fx-tags" id="fx-tags"></div>
+          </div>
+          <button class="icon-btn like" id="player-like" aria-label="Like"></button>
+        </div>
+
+        <div class="seek" id="seek">
+          <div class="seek-track">
+            <div class="seek-buffer" id="seek-buffer"></div>
+            <div class="seek-fill" id="seek-fill"></div>
+            <div class="seek-knob" id="seek-knob"></div>
+          </div>
+          <div class="seek-times"><span id="t-pos">0:00</span><span id="t-dur">0:00</span></div>
+        </div>
+
+        <div class="transport">
+          <button class="icon-btn" id="btn-shuffle" aria-label="Shuffle"></button>
+          <button class="icon-btn big" id="btn-prev" aria-label="Previous"></button>
+          <button class="play-btn" id="btn-play" aria-label="Play"></button>
+          <button class="icon-btn big" id="btn-next" aria-label="Next"></button>
+          <button class="icon-btn" id="btn-repeat" aria-label="Repeat"></button>
+        </div>
+
+        <div class="player-tools">
+          <button class="tool" id="tool-lyrics"><i data-icon="lyrics"></i><span>Lyrics</span></button>
+          <button class="tool" id="tool-fx"><i data-icon="sliders"></i><span>Effects</span></button>
+          <button class="tool" id="tool-full"><i data-icon="wave"></i><span>Fullscreen</span></button>
+          <button class="tool" id="tool-sleep"><i data-icon="moon"></i><span>Sleep</span></button>
+          <button class="tool" id="tool-queue"><i data-icon="queue"></i><span>Up next</span></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Listen Together (js/listen-together.js fills this in) -->
+    <button id="btn-ob-together" hidden></button><span id="ob-lt-count" hidden></span>
+    <div class="ob-lt" id="ob-lt" aria-hidden="true">
+      <div class="ob-lt-head"><b>Listen Together</b><button class="icon-btn" id="ob-lt-close" aria-label="Close"><i data-icon="x"></i></button></div>
+      <div class="ob-lt-body" id="ob-lt-body"></div>
+    </div>
+
+    <div class="scrim" id="scrim"></div>
+    <div class="sheet" id="sheet" role="dialog" aria-modal="true">
+      <div class="sheet-grip"></div>
+      <div class="sheet-body" id="sheet-body"></div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+    <div class="ascend hidden" id="ascend"></div>
+  </div>
+
+  <!-- Capacitor's JS runtime (registerPlugin etc.). No bundler here, so it is loaded directly. -->
+  <script src="js/capacitor.js"></script>
+  <script src="js/rank-emblems.js"></script>
+  <script src="js/icons.js"></script>
+  <script src="js/mock.js"></script>
+  <script src="js/app.js"></script>
+  <!-- Optional: the relay login the desktop app also keeps out of git. Copy it here for Listen Together on strict networks. -->
+  <script src="js/lt-relay.js"></script>
+  <script src="js/peerjs.min.js"></script>
+  <script src="js/listen-together.js"></script>
+  <script src="js/extras.js"></script>
+  <script src="js/cloud-merge.js"></script>
+  <script src="js/cloud.js"></script>
+  <script src="js/connections.js"></script>
+  <script src="js/select.js"></script>
+  <script src="js/i18n.js"></script>
+</body>
+</html>

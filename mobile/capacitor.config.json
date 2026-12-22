@@ -1,0 +1,14 @@
+{
+  "appId": "com.soulleak.mobile",
+  "appName": "Soulleak",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#000000",
+    "allowMixedContent": false
+  },
+  "plugins": {
+    "CapacitorHttp": { "enabled": true },
+    "SystemBars": { "insetsHandling": "css", "style": "DARK" },
+    "SplashScreen": { "launchShowDuration": 500, "launchAutoHide": true, "backgroundColor": "#000000", "showSpinner": false }
+  }
+}
