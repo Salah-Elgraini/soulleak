@@ -1,88 +1,69 @@
 name: Bug report
-description: Report an issue or unexpected behavior in the desktop app
-title: "[BUG]: <Short summary of the bug>"
+description: Something doesn't work in the Android app
+title: "[BUG]: "
 labels: ["Bug"]
 body:
   - type: markdown
     attributes:
       value: |
-        > [!CAUTION]
-        > ### BEFORE SUBMITTING:
-        > 1. **DO NOT REPORT MOBILE BUGS!** iOS / Android builds are third-party ports and unsupported here. Issues will be instantly closed.
-        > 2. **SEARCH EXISTING ISSUES FIRST!** Check both **open and closed** issues before posting duplicates.
-        > 3. **CHANGE THE TITLE!** Do not leave just `[BUG]: `. Provide a clear, short summary.
-        > 4. **ATTACH LOGS!** Reports without terminal/console logs will be rejected. If the issue doesn't contain logs or any errors in it, please do not provide them and replace with a placeholder 'no'
+        > [!NOTE]
+        > This is for **Soulleak for Android** only. Report bugs in the Windows app in the [desktop repo](https://github.com/AliHayani/soulleak/issues).
+        > Try the newest version first: **You → Check for updates**.
 
   - type: checkboxes
     id: pre-check
     attributes:
-      label: Pre-flight Checklist
-      description: Confirm each point before submitting. You cannot submit without ticking all boxes.
+      label: Before you send it
       options:
-        - label: I searched existing open and closed issues and confirmed this is not a duplicate.
+        - label: I searched the open and closed issues, and this isn't there yet.
           required: true
-        - label: I confirm this issue is NOT related to mobile builds (iOS / Android).
-          required: true
-        - label: I replaced the issue title with a concise summary instead of leaving it blank or default.
-          required: true
-        - label: I have included relevant logs below (or terminal output).
+        - label: It happens in the newest version of the Android app.
           required: true
 
   - type: textarea
     id: what-happened
     attributes:
-      label: Describe the bug
-      description: A clear and concise description of what went wrong.
-      placeholder: Tell us what you see...
+      label: What went wrong?
+      description: Copy the message the app shows, if there is one.
     validations:
       required: true
 
   - type: textarea
     id: steps
     attributes:
-      label: To Reproduce
-      description: Exact steps to reproduce the behavior.
+      label: How can we make it happen?
       placeholder: |
-        1. Go to '...'
-        2. Click on '....'
-        3. Scroll down to '....'
-        4. See error
+        1. Open '...'
+        2. Tap '...'
+        3. See the error
     validations:
       required: true
 
   - type: textarea
     id: expected
     attributes:
-      label: Expected behavior
-      description: What did you expect to happen instead?
-    validations:
-      required: true
+      label: What did you expect instead?
 
   - type: textarea
-    id: desktop-env
+    id: phone
     attributes:
-      label: Desktop Environment
-      description: Your OS and environment details.
+      label: Your phone
       value: |
-        - OS: [e.g. Linux (Arch / Ubuntu / Fedora) / Windows 10/11]
-        - Display Server: [e.g. Wayland / X11] (if Linux)
-        - Package / Install type: [e.g. AppImage / DEB / AUR / source]
-        - App Version:
+        - Phone model:
+        - Android version:
+        - Soulleak version (shown next to Check for updates):
+        - Wi-Fi or mobile data:
     validations:
       required: true
 
   - type: textarea
-    id: logs
+    id: song
     attributes:
-      label: Console Logs
-      description: Paste logs copied from Settings > About or from `riff.log` in your logs folder. Mandatory.
-      placeholder: Paste your logs or terminal output here...
-      render: text
-    validations:
-      required: true
+      label: Links (optional)
+      description: If a song won't play or download, paste its link, or its name and artist and where you found it.
 
   - type: textarea
     id: screenshots
     attributes:
-      label: Screenshots / Media (Optional)
-      description: Drag & drop images, recordings, or additional files here.
+      label: Screenshots (optional)
+      description: Never include your password or recovery code.

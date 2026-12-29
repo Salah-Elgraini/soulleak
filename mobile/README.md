@@ -5,13 +5,13 @@ The Soulleak music client, rebuilt as a standalone Android app. It needs no PC, 
 ## What's in it
 
 - **Four search engines**: YouTube Music, YouTube, SoundCloud and Spotify, each with songs, albums or playlists.
-- **Soulleak Cloud**: sign in with the same username and password as the desktop app (1.1.22 or newer). Playlists, liked songs, history, rank and Soul Playback sync both ways. The phone only sends what changed on it (`www/js/cloud-merge.js`).
+- **Soulleak Cloud**: sign in with the same username and password as the desktop app (1.1.22 or newer). Playlists, liked songs, history, rank and Soul Playback sync both ways, and a recovery code resets a forgotten password. The phone only sends what changed on it (`www/js/cloud-merge.js`).
 - **Connections**: Last.fm scrobbling, your SoundCloud profile's likes and playlists, and imports from Spotify, YouTube, YouTube Music, SoundCloud, Apple Music, Deezer and Yandex Music.
 - **Inside a playlist**: search it, sort it by date added, song name or artist, select several songs at once, and swipe a song right to queue it.
 - **Soul Search**: type a mood or tap one ("late night drive", "ranked grind", "phonk"…) to get community playlists from YouTube, SoundCloud and Spotify, plus songs for it.
 - **Background playback** with lock-screen, notification, headset and Bluetooth controls. Music keeps playing with the screen off or the app swiped away.
 - **Gapless queue**: the next song is resolved while the current one plays. Up next, play next, add to queue, shuffle, repeat one or all, and **autoplay** that keeps going with similar songs.
-- **Audio presets** from the desktop app: Slowed + reverb, Nightcore, Sped up, Daycore and Bass boosted, plus speed, pitch, reverb and bass sliders.
+- **Audio presets** from the desktop app: Slowed + reverb, Nightcore, Sped up, Daycore and Bass boosted, plus speed, pitch, reverb and bass sliders, and **Bass Enhance**, which stays on with any preset.
 - **Synced lyrics** from LRCLIB (the same source as desktop). Tap a line to jump to it; right-to-left scripts are supported.
 - **The 7-tier rank ladder and badges**, using the same thresholds and emblems as desktop, counted from real playback time, plus the True Larper Ascension screen.
 - **Library**: liked songs, your playlists, saved albums, recently played.
@@ -87,7 +87,7 @@ Open `www/index.html` in a desktop browser with the device toolbar set to a phon
 - **Downloads** for offline listening, and **music files already on the phone**.
 - **Imports** of Spotify Liked Songs and `.json` playlist files. **Export** playlists as JSON, **merge** and split playlists.
 - **Soul Playback**, the monthly (and yearly) recap.
-- **Listen Together** with friends on phone or PC. It uses the desktop module, so rooms are shared. Copy the desktop repo's private `src/renderer/lt-relay.js` to `www/js/lt-relay.js` so friends on mobile data can connect too. Git ignores that file, because it holds a private login.
+- **Listen Together** with friends on phone or PC. It uses the desktop module, so rooms are shared. Networks that can't connect directly (mostly mobile data) go through PeerJS's public relays. You can add your own relay login in `www/js/lt-relay.js`. Don't use the desktop app's login (it is private), and keep yours out of git.
 - **Accounts** can be exported back to `.rfacc` for the desktop app, and can have a picture.
 - **Fullscreen** with a beat wave and lyric fonts and colors, **wallpaper**, own accent color, glow, custom CSS, **plugins**, Russian and Ukrainian, a **floating mini player** (picture-in-picture), and a Quit that winds the song down.
 

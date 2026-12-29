@@ -1,5 +1,5 @@
-name: Feature Request / Suggestion
-description: Suggest an idea or feature for the desktop app
+name: Feature request
+description: Suggest an idea for the Android app
 title: "[SUGGESTION]: "
 labels: ["Suggestion"]
 body:
@@ -7,42 +7,24 @@ body:
     attributes:
       value: |
         > [!NOTE]
-        > Feature suggestions are for the **official desktop application** only.
-
-  - type: checkboxes
-    id: terms
-    attributes:
-      label: Desktop Confirmation
-      options:
-        - label: I confirm this suggestion is for the desktop app (not mobile)
-          required: true
-
-  - type: textarea
-    id: problem
-    attributes:
-      label: Is your feature request related to a problem?
-      description: A clear and concise description of what the problem is.
-      placeholder: I'm always frustrated when [...]
-    validations:
-      required: true
+        > This is for **Soulleak for Android** only. Ideas for the Windows app go to the [desktop repo](https://github.com/AliHayani/soulleak/issues).
 
   - type: textarea
     id: solution
     attributes:
-      label: Describe the solution you'd like
-      description: A clear and concise description of what you want to happen.
-      placeholder: It would be great if [...]
+      label: What should the app do?
     validations:
       required: true
 
   - type: textarea
-    id: alternatives
+    id: problem
     attributes:
-      label: Describe alternatives you've considered
-      description: Any alternative solutions or features you've thought about.
+      label: What would it help you with?
+    validations:
+      required: true
 
   - type: textarea
     id: context
     attributes:
-      label: Additional context
-      description: Add any mockups, screenshots, or other context here.
+      label: Anything else? (optional)
+      description: Screenshots, or another app that does this well.
