@@ -663,9 +663,38 @@ public final class Extractor {
         return fresh != null ? fresh : SoundcloudParsingHelper.clientId();
     }
 
-    /** Songs like this one, for autoplay. */
+    /** Songs like this one, for autoplay: YouTube Music's radio for it, or what its page suggests. */
     public static List<JSObject> related(final String url) throws Exception {
         init();
+        final java.util.regex.Matcher id = java.util.regex.Pattern.compile("(?:[?&]v=|youtu\\.be/)([\\w-]{11})").matcher(url);
+        if (id.find()) {
+            try {
+                final Map<String, List<String>> headers = new java.util.HashMap<>();
+                headers.put("Content-Type", Collections.singletonList("application/json"));
+                headers.put("Origin", Collections.singletonList("https://music.youtube.com"));
+                final List<JSObject> out = new ArrayList<>();
+                for (final SongRadio.Song s : SongRadio.read(NpDownloader.get().post(
+                        "https://music.youtube.com/youtubei/v1/next?prettyPrint=false", headers,
+                        SongRadio.question(id.group(1), YoutubeParsingHelper.getYoutubeMusicClientVersion())
+                                .getBytes(java.nio.charset.StandardCharsets.UTF_8)).responseBody(), id.group(1))) {
+                    final JSObject o = new JSObject();
+                    o.put("type", "track");
+                    o.put("id", "yt:" + s.id);
+                    o.put("url", "https://music.youtube.com/watch?v=" + s.id);
+                    o.put("title", s.title);
+                    o.put("artist", s.artist);
+                    o.put("duration", s.duration);
+                    o.put("thumb", s.thumb);
+                    o.put("source", "youtube");
+                    out.add(o);
+                }
+                if (!out.isEmpty()) {
+                    return out;
+                }
+            } catch (final Exception e) {
+                Log.w("SoulPlayback", "no song radio: " + e.getMessage());
+            }
+        }
         return extract(url, Collections.<Integer>emptySet()).related;
     }
 

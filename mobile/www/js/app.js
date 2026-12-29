@@ -125,7 +125,7 @@
     searches: store.get('searches', [])
   };
   const settings = Object.assign({ theme: 'midnight', autoplay: true, source: 'ytmusic', fx: {} }, store.get('settings', {}));
-  const FX_ZERO = { preset: 'normal', speed: 1, pitch: 1, reverb: 0, bass: 0, spatial: 0, echo: 0, distortion: 0, eq3: [0, 0, 0], eq10: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0] };
+  const FX_ZERO = { preset: 'normal', speed: 1, pitch: 1, reverb: 0, bass: 0, bassEnhance: 0, spatial: 0, echo: 0, distortion: 0, eq3: [0, 0, 0], eq10: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0] };
   const fxOf = (o) => { const f = Object.assign(JSON.parse(JSON.stringify(FX_ZERO)), JSON.parse(JSON.stringify(o || {}))); return f; };
   settings.fx = fxOf(settings.fx);
   if (!Array.isArray(settings.presets)) settings.presets = [];
@@ -415,6 +415,8 @@
     if (cur && cur.id === list.tracks[i].id && list.ctx !== 'queue') { openPlayer(); return; }
     if (list.ctx === 'queue') { call('playIndex', { index: list.queueOffset + i }); return; }
     if (list.all) playList(list.all, Math.max(0, list.all.indexOf(list.tracks[i])), list.from); // found by searching: the list goes on from there
+    // The other search results are mostly covers and songs with the same name: go on with songs like it instead.
+    else if (row.parentElement.dataset.list === 'search' && settings.autoplay) playList([list.tracks[i]], 0, `${list.tracks[i].title} radio`);
     else playList(list.tracks, i, list.from);
   });
   // long-press a row = its menu
@@ -655,7 +657,7 @@
     } else if (S.loading && !S.results) {
       body.innerHTML = '<div class="skeleton"></div>'.repeat(7);
     } else if (S.results) {
-      if (!S.results.length) body.innerHTML = `<div class="empty">${icon('search')}<b>Nothing found</b>Try other words, or another search engine.</div>`;
+      if (!S.results.length) body.innerHTML = `<div class="empty">${icon('search')}<b>Nothing found</b>Try other words, another search engine, or check your internet connection.</div>`;
       else if (isListSource(S.source)) {
         body.innerHTML = `<div class="grid">${cards(S.results, { key: 'search', sub: (it) => [it.artist, it.count ? it.count + ' songs' : ''].filter(Boolean).join(' · ') })}</div><div id="search-more"></div>`;
         cardSets.search = (i) => openRemote(S.results[i]);
@@ -713,8 +715,8 @@
       el.innerHTML = '<div class="loader"><div class="spin"></div></div>';
       const q = S.q, src = S.source;
       const r = await (String(S.next).startsWith('sp:') ? spotifySearch(q, Number(String(S.next).slice(3))) : Soul.more({ token: S.next })).catch(() => null);
+      if (S.q !== q || S.source !== src || !el.isConnected) return; // another search has started since: leave it alone
       S.loading = false;
-      if (S.q !== q || S.source !== src) return;
       const add = (r && r.items || []).filter((x) => isListSource(src) ? x.type === 'playlist' : x.type === 'track');
       const seen = new Set(S.results.map((x) => x.id));
       S.results = S.results.concat(add.filter((x) => !seen.has(x.id)));
@@ -1579,8 +1581,8 @@
     $('#btn-repeat').classList.toggle('on', P.repeat !== 'off');
     $('#tool-sleep').classList.toggle('on', sleepUntil > Date.now());
     const fx = currentFx();
-    $('#tool-fx').classList.toggle('on', fx.preset !== 'normal');
-    $('#fx-tags').innerHTML = fx.preset !== 'normal' ? `<span>${esc(fxLabel(fx))}</span>${trims[t.id] ? '<span>Trimmed</span>' : ''}` : trims[t.id] ? '<span>Trimmed</span>' : '';
+    $('#tool-fx').classList.toggle('on', fxOn(fx));
+    $('#fx-tags').innerHTML = fxOn(fx) ? `<span>${esc(fxLabel(fx))}</span>${trims[t.id] ? '<span>Trimmed</span>' : ''}` : trims[t.id] ? '<span>Trimmed</span>' : '';
     refreshLikes();
     renderProgress();
   }
@@ -1807,7 +1809,7 @@
       const have = new Set(p.tracks.map((x) => x.id));
       const fresh = list.filter((x) => !have.has(x.id) && have.add(x.id));
       if (!fresh.length) toast('Already in ' + esc(p.name));
-      else { fresh.forEach((x, i) => p.tracks.push(added(x, i))); saveLib('playlists'); toast(`${fresh.length > 1 ? songs(fresh.length) + ' added' : 'Added'} to ${esc(p.name)}${fresh.length < list.length ? `. ${list.length - fresh.length} already there` : ''}`); }
+      else { p.tracks.unshift(...fresh.map(added)); saveLib('playlists'); toast(`${fresh.length > 1 ? songs(fresh.length) + ' added' : 'Added'} to ${esc(p.name)}${fresh.length < list.length ? `. ${list.length - fresh.length} already there` : ''}`); }
       closeSheet();
       if (done) done();
     }));
@@ -1872,8 +1874,10 @@
     bass: { name: 'Bass boosted', d: 'Hits harder', speed: 1, pitch: 1, reverb: 0, bass: 0.85 }
   };
   const currentFx = () => { const t = current(); return (t && songFx[t.id]) || settings.fx; };
+  const fxOn = (f) => f.preset !== 'normal' || f.bassEnhance > 0;
   function fxLabel(f) {
     f = f || settings.fx;
+    if (f.bassEnhance > 0) { const l = fxLabel(Object.assign({}, f, { bassEnhance: 0 })); return f.preset === 'normal' ? 'Bass Enhance' : l + ' + bass'; }
     if (f.preset === 'custom') return 'Custom';
     const own = settings.presets.find((p) => p.id === f.preset);
     return own ? own.name : (PRESETS[f.preset] || PRESETS.normal).name;
@@ -1896,7 +1900,7 @@
     };
     const pct = (v) => Math.round(v * 100) + '%';
     const x = (v) => Number(v).toFixed(2) + '×';
-    const SL = [['speed', 'Speed', 0.5, 1.5, x], ['pitch', 'Pitch', 0.5, 1.5, x], ['reverb', 'Reverb', 0, 1, pct], ['bass', 'Bass boost', 0, 1, pct], ['spatial', '8D orbit', 0, 1, pct], ['echo', 'Echo', 0, 1, pct], ['distortion', 'Distortion', 0, 1, pct]];
+    const SL = [['bassEnhance', 'Bass Enhance', 0, 1, pct], ['speed', 'Speed', 0.5, 1.5, x], ['pitch', 'Pitch', 0.5, 1.5, x], ['reverb', 'Reverb', 0, 1, pct], ['bass', 'Bass boost', 0, 1, pct], ['spatial', '8D orbit', 0, 1, pct], ['echo', 'Echo', 0, 1, pct], ['distortion', 'Distortion', 0, 1, pct]];
     const all = Object.entries(PRESETS).map(([k, p]) => ({ id: k, name: p.name, d: p.d })).concat(settings.presets.map((p) => ({ id: p.id, name: p.name, d: 'Yours · hold to delete' })));
     const scroll = keep ? $('#sheet-body').scrollTop : 0;
     openSheet(`<div class="sheet-title">Audio effects</div>
@@ -1905,7 +1909,7 @@
       <div class="presets">${all.map((p) => `<button class="preset${f.preset === p.id ? ' active' : ''}" data-preset="${esc(p.id)}"><b>${esc(p.name)}</b><span>${esc(p.d)}</span></button>`).join('')}</div>
       <div class="btn-row" style="margin-top:12px"><button class="btn" id="fx-eq">${icon('sliders')} Equalizer</button><button class="btn" id="fx-save">${icon('plus')} Save as preset</button></div>
       ${SL.map(([k, label, min, max, show]) => `<div class="slider-row"><label>${label}<span id="fxv-${k}">${show(f[k])}</span></label><input type="range" id="fx-${k}" min="${min}" max="${max}" step="0.01" value="${f[k]}" style="--p:${(f[k] - min) / (max - min) * 100}%"></div>`).join('')}
-      <div class="note-line">${fxForSong ? 'These play whenever this song does. Other songs keep their own.' : 'Effects apply to everything you play until you switch back to Normal.'}</div>`, 'fx');
+      <div class="note-line">${fxForSong ? 'These play whenever this song does. Other songs keep their own.' : 'Effects apply to everything you play until you switch back to Normal. Bass Enhance stays on with any preset.'}</div>`, 'fx');
     $('#sheet-body').scrollTop = scroll;
     $$('[data-seg]').forEach((b) => b.addEventListener('click', () => { fxForSong = b.dataset.seg === '1'; openEffects(null, true); }));
     const un = $('#fx-unset');
@@ -1915,7 +1919,7 @@
       let timer, held = false;
       b.addEventListener('click', () => {
         if (held) { held = false; return; }
-        Object.assign(f, fxOf(own ? own.fx : PRESETS[b.dataset.preset]), { preset: b.dataset.preset });
+        Object.assign(f, fxOf(own ? own.fx : PRESETS[b.dataset.preset]), { preset: b.dataset.preset, bassEnhance: f.bassEnhance }); // Bass Enhance stays, whatever the preset
         delete f.name; delete f.d;
         commit(); openEffects(null, true);
       });
@@ -1929,10 +1933,10 @@
       const inp = $('#fx-' + k);
       inp.addEventListener('input', () => {
         f[k] = Number(inp.value);
-        f.preset = 'custom';
+        if (k !== 'bassEnhance') f.preset = 'custom';
         inp.style.setProperty('--p', ((inp.value - inp.min) / (inp.max - inp.min) * 100) + '%');
         $('#fxv-' + k).textContent = show(inp.value);
-        $$('[data-preset]', $('#sheet-body')).forEach((b) => b.classList.remove('active'));
+        if (k !== 'bassEnhance') $$('[data-preset]', $('#sheet-body')).forEach((b) => b.classList.remove('active'));
         push();
       });
     });
@@ -1944,7 +1948,7 @@
         ev.preventDefault();
         const name = $('#ps-name').value.trim();
         if (!name) return;
-        const p = { id: 'my_' + uid(), name, fx: fxOf(f) };
+        const p = { id: 'my_' + uid(), name, fx: Object.assign(fxOf(f), { bassEnhance: 0 }) };
         settings.presets.push(p); saveSettings();
         f.preset = p.id; commit(); toast('Preset saved'); openEffects(null, true);
       });
@@ -2048,7 +2052,7 @@
     if (AppPlugin && AppPlugin.getLaunchUrl) {
       AppPlugin.getLaunchUrl().then((r) => { if (r && r.url && r.url.startsWith(SPOTIFY_REDIRECT) && raw.get('sl_spotify_pending', null)) spotifyCallback(r.url); }).catch(() => {});
     }
-    if (settings.fx.preset !== 'normal') applyFx(true);
+    if (fxOn(settings.fx)) applyFx(true);
     if (Object.keys(songFx).length || Object.keys(trims).length) pushSongData();
     if (settings.crossfade) call('setCrossfade', { seconds: settings.crossfade });
     markPlayingRows();

@@ -54,15 +54,33 @@
     return String(raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, CODE_LEN);
   }
 
+  // Your name in a room: one typed in the room panel wins; otherwise the name of your account on this phone.
+  // Empty when there is none.
   function getName() {
     let n = '';
     try { n = localStorage.getItem(NAME_KEY) || ''; } catch (_) {}
     n = n.trim().slice(0, 24);
-    if (!n) {
-      n = 'Soul' + Math.floor(1000 + Math.random() * 9000);
-      try { localStorage.setItem(NAME_KEY, n); } catch (_) {}
-    }
-    return n;
+    if (n) return n;
+    return String((app && app.nickname && app.nickname()) || '').trim().slice(0, 24);
+  }
+
+  // Up to 1.1.25 an automatic name ("Soul" + 4 digits) was saved here. Dropped once, so that a name like it can still
+  // be typed. Runs from attach(): before that, app.js has not loaded the saved settings yet.
+  function dropAutoName() {
+    try {
+      if (localStorage.getItem('soulleak_lt_auto_name_dropped')) return;
+      if (/^Soul\d{4}$/.test(localStorage.getItem(NAME_KEY) || '')) localStorage.removeItem(NAME_KEY);
+      localStorage.setItem('soulleak_lt_auto_name_dropped', '1');
+    } catch (_) {}
+  }
+
+  // The name to enter a room with. Saves what is typed in the panel; without any name it asks for one.
+  function needName() {
+    const el = document.getElementById('ob-lt-name');
+    if (el) setName(el.value);
+    const name = getName();
+    if (!name) { toast('Type your name first, so your friends know who you are.', 'error'); if (el) el.focus(); }
+    return name;
   }
 
   function setName(n) {
@@ -368,8 +386,9 @@
 
   function startRoom(attempt = 0) {
     if (room) return;
+    const name = needName();
+    if (!name) return;
     const code = makeCode();
-    const name = getName();
     room = { isHost: true, code, name, selfId: ID_PREFIX + code.toLowerCase(), guests: new Map(), state: null, version: 0, offset: 0, ready: false };
     renderUI('connecting');
     let p;
@@ -443,7 +462,8 @@
     if (room) return;
     const code = normalizeCode(rawCode);
     if (code.length !== CODE_LEN) { toast('Room codes are 6 letters and numbers.', 'error'); return; }
-    const name = getName();
+    const name = needName();
+    if (!name) return;
     room = { isHost: false, code, name, selfId: '', hostId: ID_PREFIX + code.toLowerCase(), conn: null, state: null, members: [], offset: 0, ready: false, bestRtt: Infinity };
     renderUI('connecting');
     let p;
@@ -638,7 +658,7 @@
       html = `<p class="ob-lt-lead">Hear the same song at the same moment as your friends. Anyone in the room can change it, pause or skip ahead.</p>
         <div class="ob-lt-field">
           <label class="ob-un-label ob-lt-label" for="ob-lt-name">Your name</label>
-          <input class="ob-lt-input" id="ob-lt-name" maxlength="24" value="${esc(getName())}" spellcheck="false" autocomplete="off">
+          <input class="ob-lt-input" id="ob-lt-name" maxlength="24" value="${esc(getName())}" placeholder="Type your name" spellcheck="false" autocomplete="off">
         </div>
         <button type="button" class="ob-lt-btn primary" data-lt="host">Start a room</button>
         <div class="ob-lt-field ob-lt-sep">
@@ -690,8 +710,6 @@
     const b = e.target.closest('[data-lt]');
     if (!b) return;
     const act = b.dataset.lt;
-    const nameEl = document.getElementById('ob-lt-name');
-    if (nameEl) setName(nameEl.value);
     if (act === 'host') startRoom();
     else if (act === 'join') joinRoom(document.getElementById('ob-lt-code')?.value);
     else if (act === 'cancel') leave(true);
@@ -730,6 +748,7 @@
 
   function attach(adapter) {
     app = adapter;
+    dropAutoName();
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initUI, { once: true });
     else initUI();
   }

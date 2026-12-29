@@ -135,6 +135,8 @@
     async cloudStatus() { const c = cl(); return c.session ? clUser(c.session) : { ok: true, signedIn: false }; },
     async cloudSignIn({ username, password }) { const c = cl(); if (c.users[username] !== password) return { ok: false, error: 'Wrong username or password.' }; c.session = username; clSave(c); return clUser(username); },
     async cloudSignUp({ username, password }) { const c = cl(); if (c.users[username]) return { ok: false, error: 'That username is taken.' }; c.users[username] = password; c.session = username; clSave(c); return clUser(username); },
+    async cloudRecoveryNew() { const c = cl(); if (!c.session) return { ok: false, signedOut: true, error: 'Signed out' }; c.codes = c.codes || {}; const code = 'ABCD2345EFGH6789JK' + String(Object.keys(c.codes).length + 22); c.codes[c.session] = code; clSave(c); return { ok: true, code }; },
+    async cloudRecoveryReset({ username, code, password }) { const c = cl(); if (!c.codes || c.codes[username] !== code.replace(/-/g, '').toUpperCase()) return { ok: false, error: 'Wrong username or recovery code.' }; c.users[username] = password; c.session = username; c.codes[username] = 'NEWC2345EFGH6789JKLM'; clSave(c); return Object.assign(clUser(username), { code: c.codes[username] }); },
     async cloudSignOut() { const c = cl(); c.session = null; clSave(c); return { ok: true, signedIn: false }; },
     cloudPull: clNeed((c, a, r) => ({ ok: true, text: JSON.stringify(r ? [r] : []) })),
     cloudHead: clNeed((c, a, r) => ({ ok: true, text: JSON.stringify(r ? [{ updated_at: r.updated_at }] : []) })),

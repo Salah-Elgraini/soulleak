@@ -122,6 +122,57 @@ final class CloudClient {
         return status();
     }
 
+    /** A new recovery code; the old one stops working. It is only ever returned to be shown once: never saved or logged. */
+    String newRecoveryCode() throws Exception {
+        return value(call("POST", "/rest/v1/rpc/soulleak_new_recovery_code", token(), "{}", null));
+    }
+
+    /** Swaps a recovery code for a new password and signs in. "code" is the next recovery code. */
+    synchronized JSONObject resetPassword(final String username, final String code, final String password) throws Exception {
+        final String name = clean(username);
+        if (!name.matches("[a-z0-9_]{3,20}") || code == null || code.trim().isEmpty()) {
+            throw plain("Enter your username and recovery code.");
+        }
+        if (password == null || password.length() < 6) {
+            throw plain("Choose a longer password (at least 6 characters).");
+        }
+        if (password.getBytes(StandardCharsets.UTF_8).length > 72) {
+            throw plain("Choose a shorter password (72 characters at most).");
+        }
+        final JSONObject body = new JSONObject();
+        body.put("p_username", name);
+        body.put("p_code", code.trim());
+        body.put("p_password", password);
+        final String next;
+        try {
+            next = value(call("POST", "/rest/v1/rpc/soulleak_reset_password", null, body.toString(), null));
+        } catch (final CloudException e) {
+            // The answer may be lost after the password was changed, and the code only works once.
+            throw e.offline ? plain("Soulleak Cloud didn't answer. Try signing in with your new password. "
+                    + "If that fails, try this again.") : e;
+        }
+        if (next.isEmpty()) {
+            throw plain("Wrong username or recovery code.");
+        }
+        // The password is changed from here on: the new code must reach the page even if signing in fails.
+        JSONObject r;
+        try {
+            r = signIn(name, password);
+        } catch (final Exception e) {
+            session = null;
+            box.save(null);
+            r = status();
+        }
+        r.put("code", next);
+        return r;
+    }
+
+    /** The text in a one-value JSON answer, or "" for null. */
+    private static String value(final String json) throws JSONException {
+        final JSONArray a = new JSONArray("[" + json + "]");
+        return a.length() == 0 || a.isNull(0) ? "" : a.getString(0);
+    }
+
     synchronized void signOut() {
         load();
         final String token = session == null ? null : session.optString("access", "");
@@ -308,6 +359,8 @@ final class CloudClient {
             say = "Too many tries. Wait a minute and try again.";
         } else if (all.contains("signup") && all.contains("disabled")) {
             say = "New accounts are switched off right now.";
+        } else if (all.contains("pgrst202")) {
+            say = "Password recovery isn't switched on for Soulleak Cloud yet.";
         } else if (r.status >= 500) {
             say = "Soulleak Cloud has a problem right now. Try again later.";
         } else {

@@ -11,7 +11,7 @@ import java.nio.ByteOrder;
 
 /**
  * The desktop app's Web Audio effects, for ExoPlayer: a 3-band and a 10-band equalizer (same filter types,
- * frequencies and Q), distortion (same curve and mix) and echo (300 ms, 35% feedback), followed by a limiter
+ * frequencies and Q), distortion (same curve and mix), echo (300 ms, 35% feedback) and Bass Enhance, then a limiter
  * so boosts don't crackle. It also measures loudness for the beat wave. With everything at zero the audio
  * passes through untouched.
  */
@@ -31,6 +31,7 @@ public final class FxAudioProcessor extends BaseAudioProcessor {
         final double[] gains = new double[STAGES]; // dB: low, mid, high, then the ten bands
         double echo;       // 0..1
         double distortion; // 0..100, as on desktop
+        double bass;       // 0..1, Bass Enhance
         boolean eqOn;
     }
 
@@ -49,6 +50,7 @@ public final class FxAudioProcessor extends BaseAudioProcessor {
     private int echoPos;
     private boolean echoDirty;
     private double limiterGain = 1;
+    private final BassEnhance bass = new BassEnhance();
 
     // levels
     private final float[][] levels = new float[LEVEL_HISTORY][3];
@@ -65,7 +67,7 @@ public final class FxAudioProcessor extends BaseAudioProcessor {
      * @param eq10 ten band gains in dB (-12..12), or null
      */
     public void setParams(final double[] eq3, final double[] eq10, final double echo,
-                          final double distortion) {
+                          final double distortion, final double bassEnhance) {
         final Params p = new Params();
         for (int i = 0; i < 3; i++) {
             p.gains[i] = eq3 != null && i < eq3.length ? clampDb(eq3[i]) : 0;
@@ -78,6 +80,7 @@ public final class FxAudioProcessor extends BaseAudioProcessor {
         }
         p.echo = Math.max(0, Math.min(1, echo));
         p.distortion = Math.max(0, Math.min(1, distortion)) * 100;
+        p.bass = bassEnhance > 0 ? Math.min(1, bassEnhance) : 0;
         params = p;
     }
 
@@ -112,7 +115,9 @@ public final class FxAudioProcessor extends BaseAudioProcessor {
             sampleRate = inputAudioFormat.sampleRate;
             channels = inputAudioFormat.channelCount;
         }
-        applied = null;
+        applied = params;
+        design(applied);
+        bass.reset();
         for (final double[][] ch : state) {
             for (final double[] s : ch) {
                 s[0] = 0;
@@ -148,7 +153,8 @@ public final class FxAudioProcessor extends BaseAudioProcessor {
             design(p);
             applied = p;
         }
-        final boolean process = p.eqOn || p.echo > 0 || p.distortion > 0;
+        final boolean lift = bass.on();
+        final boolean process = p.eqOn || p.echo > 0 || p.distortion > 0 || lift;
         if (!process && echoDirty) {
             java.util.Arrays.fill(echoLine, 0);
             echoDirty = false;
@@ -164,6 +170,9 @@ public final class FxAudioProcessor extends BaseAudioProcessor {
 
         while (in.remaining() >= 2 * channels) {
             double peak = 0;
+            if (lift) {
+                bass.advance();
+            }
             for (int ch = 0; ch < channels; ch++) {
                 final short raw = in.getShort();
                 double v = raw / 32768.0;
@@ -184,6 +193,9 @@ public final class FxAudioProcessor extends BaseAudioProcessor {
                         v += delayed * p.echo;
                         echoPos = (echoPos + 1) % echoLine.length;
                         echoDirty = true;
+                    }
+                    if (lift) {
+                        v = bass.process(ch, v);
                     }
                 }
                 frame[ch] = v;
@@ -255,6 +267,7 @@ public final class FxAudioProcessor extends BaseAudioProcessor {
 
     // RBJ cookbook filters, which is what Web Audio's BiquadFilterNode uses.
     private void design(final Params p) {
+        bass.design(p.bass, sampleRate);
         for (int s = 0; s < STAGES; s++) {
             final double gain = p.gains[s];
             final boolean on = Math.abs(gain) > 0.01;

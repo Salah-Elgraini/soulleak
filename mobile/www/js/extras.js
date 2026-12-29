@@ -633,6 +633,7 @@
   }
   LT.attach({
     audio: () => el,
+    nickname: () => { const a = SL.currentAccount(); return a && a.name !== 'Main account' ? a.name : ''; },
     getTrack: () => ltTrack(current()),
     isPlaying: () => SL.P.playing || SL.P.ended, // a guest whose song just ended is waiting for the host, not paused
     isLoading: () => SL.P.buffering,

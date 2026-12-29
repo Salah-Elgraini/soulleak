@@ -16,6 +16,7 @@
   let link = raw.get(LINK, null);        // { userId, accountId, last }: which account on this phone it belongs to
   let busy = false, again = false, error = '', offline = false, applying = false, dirty = false;
   let lastHead = null, lastFull = 0, lastCheck = 0, timer = null, waitingAnswer = false;
+  let recovery = '', afterCode = null;   // a recovery code not saved yet: only ever in memory
 
   // ---------------------------------------------------------------- what the last sync looked like (IndexedDB)
   function db(mode, fn) {
@@ -231,47 +232,85 @@
       $('#cl-in').addEventListener('click', () => openLogin());
       return;
     }
-    const [cls, text] = statusLine();
+    const [cls, text] = recovery ? ['warn', 'Save your recovery code'] : statusLine();
     box.innerHTML = `<div class="set-row"><span class="acc-av cloud-av">${icon('cloud')}</span><div class="grow"><div class="t">${esc(user.username)}</div><div class="d cloud-st ${cls}"><i></i>${esc(text)}</div></div></div>
-      <div class="cloud-act"><button class="btn primary" id="cl-sync"${busy || !linked() ? ' disabled' : ''}>${busy ? 'Syncing…' : 'Sync now'}</button><button class="btn" id="cl-out">Log out</button></div>`;
-    $('#cl-sync').addEventListener('click', () => { waitingAnswer = false; sync('manual'); });
+      <div class="cloud-act">${recovery ? '<button class="btn primary" id="cl-show">Show code</button>' : !link ? '<button class="btn primary" id="cl-link">Finish setup</button>' : `<button class="btn primary" id="cl-sync"${busy || !linked() ? ' disabled' : ''}>${busy ? 'Syncing…' : 'Sync now'}</button><button class="btn" id="cl-code">Recovery code</button>`}<button class="btn" id="cl-out">Log out</button></div>`;
+    const on = (id, f) => { const b = $(id); if (b) b.addEventListener('click', f); };
+    on('#cl-sync', () => { waitingAnswer = false; sync('manual'); });
+    on('#cl-show', () => showCode());
+    on('#cl-link', () => afterLogin().catch((e) => toast(esc(e.message))));
+    on('#cl-code', askNewCode);
     $('#cl-out').addEventListener('click', logout);
   }
   hooks.cloudCard = card;
 
+  // Accounts have no email, so a forgotten password is reset with a recovery code (desktop 1.1.24 and later).
+  const pretty = (c) => c.replace(/(.{4})(?=.)/g, '$1-');
+  function showCode(code, then) {
+    if (code) { recovery = code; afterCode = then || null; card(); }
+    openSheet(`<div class="sheet-title">Your recovery code</div>
+      <output class="cloud-code">${esc(pretty(recovery))}</output>
+      <div class="sub" style="margin-bottom:14px">Save it now: it won’t be shown again. It’s the only way back in if you forget your password. It works once, replaces any older code, and anyone who has it can open your account.</div>
+      <div class="btn-row" style="justify-content:flex-end"><button class="btn" id="cl-copy">Copy</button><button class="btn primary" id="cl-saved">I saved it</button></div>`, 'prompt');
+    requestAnimationFrame(() => $('#toast').classList.remove('show')); // it would cover the code
+    $('#cl-copy').addEventListener('click', () => navigator.clipboard.writeText(pretty(recovery)).then(() => toast('Recovery code copied'), () => toast('Couldn’t copy. Write the code down instead.')));
+    $('#cl-saved').addEventListener('click', async () => {
+      const next = afterCode; recovery = ''; afterCode = null; closeSheet(); card();
+      if (next) try { await next(); } catch (e) { toast(esc(e.message)); }
+    });
+  }
+  async function newCode() {
+    try { const r = await native('cloudRecoveryNew'); if (r.code) { showCode(r.code); return; } throw new Error('Try again in a moment.'); }
+    catch (e) { toast('No recovery code yet. ' + esc(e.message)); }
+  }
+  function askNewCode() {
+    openSheet(`<div class="sheet-title">Get a recovery code?</div>
+      <div class="sub" style="margin-bottom:14px">It lets you set a new password if you forget yours. If you saved a code before, that one stops working.</div>
+      <div class="btn-row" style="justify-content:flex-end"><button class="btn" id="cl-no">Cancel</button><button class="btn primary" id="cl-yes">Get a code</button></div>`, 'prompt');
+    $('#cl-no').addEventListener('click', closeSheet);
+    $('#cl-yes').addEventListener('click', async (e) => { e.currentTarget.disabled = true; closeSheet(); await newCode(); });
+  }
+
   function openLogin(mode, name, message) {
-    const up = mode === 'up';
+    const up = mode === 'up', rec = mode === 'rec', act = up ? 'Create account' : rec ? 'Set new password' : 'Sign in';
     openSheet(`<div class="sheet-title">Soulleak Cloud</div>
       <div class="seg cloud-seg"><button type="button" data-m="in" class="${up ? '' : 'active'}">Sign in</button><button type="button" data-m="up" class="${up ? 'active' : ''}">Create account</button></div>
       <form id="cl-form"><input class="field" id="cl-user" name="username" placeholder="Username" maxlength="60" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" value="${esc(name || '')}">
-      <input class="field" id="cl-pass" name="password" type="password" placeholder="${up ? 'Password (at least 6 characters)' : 'Password'}" autocomplete="${up ? 'new-password' : 'current-password'}" style="margin-top:10px">
-      <div class="note-line">${up ? 'Usernames use a-z, 0-9 and _. Remember your password: without an email, it can’t be reset.' : 'The same username and password as in the desktop app (version 1.1.22 or newer).'}</div>
+      ${rec ? '<input class="field" id="cl-rec" placeholder="Recovery code" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" style="margin-top:10px">' : ''}
+      <input class="field" id="cl-pass" name="password" type="password" placeholder="${up ? 'Password (at least 6 characters)' : rec ? 'New password (at least 6 characters)' : 'Password'}" autocomplete="${up || rec ? 'new-password' : 'current-password'}" style="margin-top:10px">
+      <div class="note-line">${up ? 'Usernames use a-z, 0-9 and _. Next you get a recovery code: without an email, it’s the only way to reset a forgotten password.' : rec ? 'This signs out your other devices. No code? If you’re still signed in somewhere else, get one there.' : 'The same username and password as in the desktop app (version 1.1.22 or newer).'}</div>
       <div class="cloud-err" id="cl-err">${esc(message || '')}</div>
-      <div class="btn-row" style="margin-top:12px;justify-content:flex-end"><button type="button" class="btn" id="cl-cancel">Cancel</button><button class="btn primary" type="submit" id="cl-go">${up ? 'Create account' : 'Sign in'}</button></div></form>`, 'prompt');
+      ${up ? '' : `<button type="button" class="link-btn" id="cl-forgot">${rec ? 'Back to sign in' : 'Forgot password?'}</button>`}
+      <div class="btn-row" style="margin-top:12px;justify-content:flex-end"><button type="button" class="btn" id="cl-cancel">Cancel</button><button class="btn primary" type="submit" id="cl-go">${act}</button></div></form>`, 'prompt');
     $$('[data-m]', $('#sheet-body')).forEach((b) => b.addEventListener('click', () => openLogin(b.dataset.m, $('#cl-user').value)));
+    if (!up) $('#cl-forgot').addEventListener('click', () => openLogin(rec ? 'in' : 'rec', $('#cl-user').value));
     $('#cl-cancel').addEventListener('click', closeSheet);
     $('#cl-user').addEventListener('input', (e) => { const l = e.target.value.toLowerCase(); if (l !== e.target.value) e.target.value = l; });
     $('#cl-form').addEventListener('submit', async (e) => {
       e.preventDefault();
-      const username = $('#cl-user').value.trim().toLowerCase(), password = $('#cl-pass').value, b = $('#cl-go'), err = $('#cl-err');
-      if (!username || !password) { err.textContent = 'Enter your username and password.'; return; }
+      const username = $('#cl-user').value.trim().toLowerCase(), password = $('#cl-pass').value, b = $('#cl-go'), err = $('#cl-err'), code = rec ? $('#cl-rec').value.trim() : '';
+      if (!username || !password || (rec && !code)) { err.textContent = rec ? 'Enter your username, recovery code and a new password.' : 'Enter your username and password.'; return; }
       b.disabled = true; b.textContent = 'Please wait…'; err.textContent = '';
       try {
-        user = await native(up ? 'cloudSignUp' : 'cloudSignIn', { username, password });
+        const r = await native(up ? 'cloudSignUp' : rec ? 'cloudRecoveryReset' : 'cloudSignIn', rec ? { username, password, code } : { username, password });
+        const next = r.code || ''; delete r.code;
+        user = r.signedIn === false ? null : r;
         $('#cl-pass').value = '';
-        await afterLogin();
-      } catch (x) { user = null; b.disabled = false; b.textContent = up ? 'Create account' : 'Sign in'; err.textContent = x.message; }
+        if (rec) { error = ''; toast('Your password was changed'); showCode(next, user ? () => afterLogin() : () => openLogin('in', username, 'Sign in with your new password.')); return; }
+        await afterLogin(up);
+        if (up) await newCode();
+      } catch (x) { user = null; b.disabled = false; b.textContent = act; err.textContent = x.message; card(); }
     });
   }
 
   const setLink = (accountId) => { link = { userId: user.userId, accountId, last: 0 }; raw.set(LINK, link); error = ''; };
-  async function afterLogin() {
+  async function afterLogin(quiet) {
     const got = M.readVault(readRows((await native('cloudPull')).text).vault);
     const here = lib.playlists.length || lib.liked.length || stats.total > 60;
     const known = await loadState().catch(() => null);
     if (!M.hasData(got) || !here || (known && known.snap)) { // nothing to choose between, or synced here before
       setLink(SL.activeAccountId()); closeSheet(); card();
-      await sync(here ? 'manual' : 'restore');
+      await sync(quiet ? 'start' : here ? 'manual' : 'restore');
       return;
     }
     const n = got.playlists.reduce((x, p) => x + p.tracks.length, 0), me = SL.currentAccount();
@@ -290,7 +329,7 @@
   async function logout() {
     if (linked() && dirty) await sync('logout');
     try { await native('cloudSignOut'); } catch (_) { /* the session is dropped on this phone either way */ }
-    user = null; link = null; raw.del(LINK); error = ''; offline = false;
+    user = null; link = null; raw.del(LINK); error = ''; offline = false; recovery = ''; afterCode = null;
     card(); toast('Logged out. Your library stays on this phone.');
   }
 

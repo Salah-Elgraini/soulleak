@@ -154,7 +154,7 @@
       }
       if (!c) { const d = newPlaylist(p); p.cid = d.id; out.playlists.push(d); changed = true; return; }
       if (s && p.name !== s.name && p.name !== c.name) { c.name = p.name; changed = true; }
-      c.tracks = editSongs(c.tracks, s ? s.ids : null, arr(p.tracks).filter((t) => !isLocal(t)), false);
+      c.tracks = editSongs(c.tracks, s ? s.ids : null, arr(p.tracks).filter((t) => !isLocal(t)), true); // new songs go on top, like desktop 1.1.25
     });
     // ---- liked songs (newest first)
     out.favorites = editSongs(out.favorites, snap ? snap.liked : null, arr(phone.liked).filter((t) => !isLocal(t)), true);

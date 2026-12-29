@@ -687,3 +687,6 @@ img.acc-av { object-fit: cover; }
 .up-bar { margin: 14px 0 2px; } #up-say:empty { display: none; }
 
 .fail { padding: 10px 0; border-bottom: 1px solid var(--line); } .fail b { display: block; font-size: 14.5px; } .fail span { color: var(--muted); font-size: 13px; }
+
+.cloud-code { display: block; margin: 4px 0 14px; padding: 16px 10px; border-radius: 14px; background: var(--surface-2); font: 600 17px/1.5 ui-monospace, monospace; letter-spacing: .04em; text-align: center; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+.cloud-act { flex-wrap: wrap; } .cloud-act .btn { flex: 1 0 auto; padding-left: 12px; padding-right: 12px; white-space: nowrap; }

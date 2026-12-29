@@ -56,6 +56,9 @@ final class SongMatch {
         final String a = norm(first.isEmpty() ? artist : first);
         final String ca = norm(foundArtist);
         final String full = ca + " " + c;
+        if (want > 30 && got > want * 2) {
+            return -500; // a loop or a mix ("... 1 hour"), even with the right title and artist
+        }
         double score = 0;
         if (c.equals(t)) {
             score += 55;

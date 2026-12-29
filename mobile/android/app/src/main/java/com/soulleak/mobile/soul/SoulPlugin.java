@@ -294,6 +294,21 @@ public class SoulPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void cloudRecoveryNew(final PluginCall call) {
+        cloudCall(call, () -> {
+            final JSObject r = new JSObject();
+            r.put("code", cloud.newRecoveryCode());
+            return r;
+        });
+    }
+
+    @PluginMethod
+    public void cloudRecoveryReset(final PluginCall call) {
+        cloudCall(call, () -> JSObject.fromJSONObject(cloud.resetPassword(call.getString("username", ""),
+                call.getString("code", ""), call.getString("password", ""))));
+    }
+
+    @PluginMethod
     public void cloudSignOut(final PluginCall call) {
         cloudCall(call, () -> {
             cloud.signOut();

@@ -3,6 +3,7 @@ package com.soulleak.mobile.soul;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
+import android.media.AudioManager;
 import android.media.audiofx.BassBoost;
 import android.media.audiofx.PresetReverb;
 import android.net.Uri;
@@ -48,6 +49,8 @@ import org.json.JSONObject;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Locale;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -117,6 +120,7 @@ public class PlaybackService extends MediaSessionService {
     private boolean autoplay = true;
     private boolean repeatAll;
     private List<JSObject> currentRelated = new ArrayList<>();
+    private List<JSObject> radio = new ArrayList<>();
 
     // ---- effects
     private final SpatialAudioProcessor spatial = new SpatialAudioProcessor();
@@ -590,7 +594,7 @@ public class PlaybackService extends MediaSessionService {
         bassLevel = (float) Math.max(0, Math.min(1, e.optDouble("bass", 0)));
         spatial.setAmount((float) e.optDouble("spatial", 0));
         fx.setParams(gains(e.optJSONArray("eq3")), gains(e.optJSONArray("eq10")),
-                e.optDouble("echo", 0), e.optDouble("distortion", 0));
+                e.optDouble("echo", 0), e.optDouble("distortion", 0), e.optDouble("bassEnhance", 0));
         final JSArray failed = new JSArray();
         if (!applyReverb()) {
             failed.put("reverb");
@@ -896,10 +900,11 @@ public class PlaybackService extends MediaSessionService {
             final Set<String> seen = new HashSet<>();
             for (final JSObject t : queue) {
                 seen.add(t.getString("id", ""));
+                seen.add(nameOf(t));
             }
             for (final JSObject candidate : currentRelated) {
                 final long dur = candidate.optLong("duration", 0);
-                if (seen.contains(candidate.getString("id", "")) || dur > 15 * 60) {
+                if (seen.contains(candidate.getString("id", "")) || seen.contains(nameOf(candidate)) || dur > 15 * 60) {
                     continue; // skip repeats and hour-long mixes
                 }
                 candidate.put("autoplay", true);
@@ -913,13 +918,21 @@ public class PlaybackService extends MediaSessionService {
         return -1;
     }
 
+    /** Another upload of a song that already played is still the same song. */
+    private static String nameOf(final JSObject t) {
+        return (t.getString("title", "") + "|" + t.getString("artist", "").split("[,&;]")[0]).toLowerCase(Locale.ROOT)
+                .replaceAll("[^\\p{L}\\p{N}|]", "");
+    }
+
     private void lineUpNext() {
         if (exo == null || index < 0 || resolving || hold) {
             return;
         }
+        if (nextIndex(false) < 0 && findRelated()) {
+            return; // it comes back here with the songs it found
+        }
         final int n = nextIndex(true);
         if (n < 0) {
-            findRelated();
             return;
         }
         final int token = queueToken;
@@ -946,28 +959,61 @@ public class PlaybackService extends MediaSessionService {
         });
     }
 
-    /** The last song in the queue is playing: look for similar ones, if its lookup didn't bring any. */
-    private void findRelated() {
-        final String page = queue.get(index).getString("playUrl", "");
-        if (!autoplay || !currentRelated.isEmpty() || relatedFor == playToken
-                || !(page.contains("youtu") || page.contains("soundcloud.com"))) {
-            return;
+    /**
+     * The last song in the queue is playing: asks for songs like it. Songs that autoplay added keep to the radio of
+     * the song the person picked, so the music doesn't wander off.
+     *
+     * @return whether it is asking; {@link #lineUpNext} runs again when it knows
+     */
+    private boolean findRelated() {
+        final JSObject track = queue.get(index);
+        final String page = track.getString("playUrl", "");
+        if (!autoplay || relatedFor == playToken || !(page.contains("youtu") || page.contains("soundcloud.com"))) {
+            return false;
         }
         final int token = playToken;
         relatedFor = token;
+        if (track.optBoolean("autoplay", false) && !radio.isEmpty()) {
+            final List<JSObject> suggested = currentRelated;
+            currentRelated = radio;
+            if (hasUnplayed()) {
+                return false;
+            }
+            currentRelated = suggested;
+        }
         io.execute(() -> {
+            List<JSObject> found = Collections.emptyList();
             try {
-                final List<JSObject> found = Extractor.related(page);
-                main.post(() -> {
-                    if (token == playToken && !found.isEmpty()) {
-                        currentRelated = new ArrayList<>(found);
-                        lineUpNext();
-                    }
-                });
+                found = Extractor.related(page);
             } catch (final Exception e) {
                 Log.w(TAG, "no related songs: " + e.getMessage());
             }
+            final List<JSObject> songs = found;
+            main.post(() -> {
+                if (token == playToken) {
+                    if (!songs.isEmpty()) {
+                        radio = new ArrayList<>(songs);
+                        currentRelated = radio;
+                    }
+                    lineUpNext();
+                }
+            });
         });
+        return true;
+    }
+
+    private boolean hasUnplayed() {
+        final Set<String> played = new HashSet<>();
+        for (final JSObject t : queue) {
+            played.add(t.getString("id", ""));
+            played.add(nameOf(t));
+        }
+        for (final JSObject t : radio) {
+            if (!played.contains(t.getString("id", "")) && !played.contains(nameOf(t))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Restarts a song whose stream has been silent for a while; ExoPlayer would wait much longer. */
@@ -1128,10 +1174,16 @@ public class PlaybackService extends MediaSessionService {
         emitTrack();
     }
 
+    /** Time with the volume at 0 doesn't count as listening, as on desktop. */
+    private boolean muted() {
+        final AudioManager a = (AudioManager) getSystemService(AUDIO_SERVICE);
+        return a != null && !a.isVolumeFixed() && a.getStreamVolume(AudioManager.STREAM_MUSIC) == 0;
+    }
+
     private void tick() {
         final long now = SystemClock.elapsedRealtime();
         long listened = 0;
-        if (exo != null && exo.isPlaying()) {
+        if (exo != null && exo.isPlaying() && !muted()) {
             listened = Math.min(2000, now - lastTick);
         }
         lastTick = now;
