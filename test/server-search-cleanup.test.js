@@ -4,29 +4,15 @@ const test = require('node:test');
 const assert = require('node:assert');
 const { cleanSearchResults, scoreImportedCandidate, findDownloadedFileName } = require('../src/server/server');
 
-test('removes irrelevant tracks and keeps matching results in relevance order', () => {
+test('keeps the results and order of the search service, even when the words differ', () => {
   const tracks = [
-    { id: 'unrelated', title: 'Different Song', artist: 'Other Artist', platform: 'soundcloud' },
-    { id: 'matching', title: 'One Way Ticket', artist: 'ONDA ANDAR', platform: 'soundcloud' },
-    { id: 'partial', title: 'Ticket', artist: 'Onda Andar', platform: 'soundcloud' },
-    { id: 'weak-match', title: 'Maple (Slowed)', artist: 'Other Artist', platform: 'soundcloud' }
+    { id: 'accent', title: 'Déjà Vu', artist: 'Beyoncé', platform: 'youtube' },
+    { id: 'exact', title: 'Deja Vu', artist: 'Olivia Rodrigo', platform: 'youtube' }
   ];
 
   assert.deepStrictEqual(
-    cleanSearchResults(tracks, 'one way ticket ONDA ANDAR').map(track => track.id),
-    ['matching', 'partial']
-  );
-});
-
-test('keeps tracks when every search term matches the artist name', () => {
-  const tracks = [
-    { id: 'song', title: 'Kape', artist: 'Onda Andar', platform: 'youtube' },
-    { id: 'unrelated', title: 'Different Song', artist: 'Other Artist', platform: 'youtube' }
-  ];
-
-  assert.deepStrictEqual(
-    cleanSearchResults(tracks, 'onda andar').map(track => track.id),
-    ['song']
+    cleanSearchResults(tracks, 'beyonce deja vu').map(track => track.id),
+    ['accent', 'exact']
   );
 });
 
@@ -41,23 +27,11 @@ test('removes duplicate releases without changing the displayed title', () => {
   assert.strictEqual(result[0].title, 'Maple (Official Audio)');
 });
 
-test('requires a meaningful match for multiword artist and title searches', () => {
-  const tracks = [
-    { id: 'matching', title: 'Chainsaww (feat. Siouxxie)', artist: 'Maple', platform: 'soundcloud' },
-    { id: 'weak-match', title: 'Maple (Slowed)', artist: 'Other Artist', platform: 'soundcloud' }
-  ];
-
-  assert.deepStrictEqual(
-    cleanSearchResults(tracks, 'chainsaww Maple').map(track => track.id),
-    ['matching']
-  );
-});
-
-test('removes hour-long and audio compilation results', () => {
+test('removes hour-long and compilation results', () => {
   const tracks = [
     { id: 'song', title: 'Masquerade', artist: 'Sioxxie', platform: 'soundcloud' },
     { id: 'long', title: 'SCP-3008 Friday Theme 1 hour', artist: 'Sioxxie', platform: 'soundcloud' },
-    { id: 'mix', title: 'Nightcore TikTok Audios May Part 4', artist: 'Sioxxie', platform: 'soundcloud' }
+    { id: 'mix', title: 'Compilation of Nightcore Songs', artist: 'Sioxxie', platform: 'soundcloud' }
   ];
 
   assert.deepStrictEqual(
@@ -85,6 +59,12 @@ test('rejects imported stream candidates with a very different duration', () => 
     artist: 'a vow',
     duration: 3588
   }) < 0);
+  // A music video with a long intro is still the song.
+  assert.ok(scoreImportedCandidate(expected.title, expected.artist, expected.duration, {
+    title: 'as the light fades',
+    artist: 'a vow',
+    duration: 200
+  }) >= 55);
   assert.ok(correctMatch >= 70);
   assert.ok(wrongArtist < 70);
 });

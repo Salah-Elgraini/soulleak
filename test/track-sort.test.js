@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 
-const { sortTracks, backfillAddedAt } = require('../src/renderer/track-sort');
+const { sortTracks, backfillAddedAt, fixImportDates } = require('../src/renderer/track-sort');
 
 function track(id, addedAt) {
   return addedAt === undefined ? { id } : { id, addedAt };
@@ -66,4 +66,12 @@ test('backfill does not mutate the input list', () => {
   const list = [track('a')];
   backfillAddedAt(list, true);
   assert.strictEqual(list[0].addedAt, undefined);
+});
+
+test('an import dated in list order is re-dated so its first song is the newest', () => {
+  const list = [track('new', 1000), track('mid', 1000), track('old', 1011), track('added later', 9000)];
+  const fixed = fixImportDates(list);
+  assert.deepStrictEqual(sortTracks(fixed, 'added-desc').map((t) => t.id), ['added later', 'new', 'mid', 'old']);
+  assert.strictEqual(fixed[3].addedAt, 9000);
+  assert.strictEqual(fixImportDates(fixed), fixed); // already right: untouched
 });

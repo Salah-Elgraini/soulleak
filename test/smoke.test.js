@@ -212,3 +212,51 @@ test('renderer requires consent before importing a partial Spotify library', asy
   await handler();
   assert.strictEqual(imported.skippedPlaylists[0].name, 'Blocked');
 });
+
+test('a website (Origin: null, no token) can only reach the open routes', async () => {
+  const port = await startServer(0);
+  const site = { origin: 'null' };
+  const token = { 'x-riff-token': getServerToken() };
+  const upstream = http.createServer((req, res) => res.end('private page'));
+  await new Promise((resolve) => upstream.listen(0, '127.0.0.2', resolve));
+  const proxied = '/api/audio-proxy?url=' + encodeURIComponent(`http://127.0.0.2:${upstream.address().port}/`);
+  try {
+    for (const route of [proxied, proxied + '&pt=wrong', '/api/proxy-config', '/api/lastfm/token', '/api/lyrics-stream']) {
+      assert.strictEqual((await request(port, route, site)).statusCode, 403, route);
+    }
+    const allowed = await request(port, proxied, token);
+    assert.strictEqual(allowed.body, 'private page');
+    // Media elements can't send the token, so these stay open and answer "not found" for an unknown song.
+    assert.strictEqual((await request(port, '/api/local-track?id=unknown', site)).statusCode, 404);
+  } finally {
+    await new Promise((resolve) => upstream.close(resolve));
+    await stopServer();
+  }
+});
+
+test('a song radio follows the song that is playing, not the listener\'s taste', async () => {
+  const port = await startServer(0);
+  const saved = global.riffSessionFetch;
+  const song = (videoId, title, artist) => ({ playlistPanelVideoRenderer: { videoId, title: { runs: [{ text: title }] }, longBylineText: { runs: [{ text: artist }, { text: ' • ' }, { text: 'Album' }] }, lengthText: { runs: [{ text: '3:39' }] } } });
+  global.riffSessionFetch = async (url, opts) => {
+    assert.strictEqual(JSON.parse(opts.body).playlistId, 'RDAMVMaaaaaaaaaaa');
+    const contents = [song('aaaaaaaaaaa', 'Enter Sandman', 'Metallica'), song('bbbbbbbbbbb', 'Paranoid', 'Black Sabbath'), song('ccccccccccc', 'Back In Black', 'AC/DC')];
+    return { json: async () => ({ contents: { singleColumnMusicWatchNextResultsRenderer: { tabbedRenderer: { watchNextTabbedResultsRenderer: { tabs: [{ tabRenderer: { content: { musicQueueRenderer: { content: { playlistPanelRenderer: { contents } } } } } }] } } } } }) };
+  };
+  try {
+    const res = await fetch(`http://127.0.0.1:${port}/api/vibe`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-riff-token': getServerToken() },
+      body: JSON.stringify({
+        seeds: [{ artist: 'Ninho', title: 'Jefe', weight: 3 }],
+        current: { id: 'aaaaaaaaaaa', artist: 'Metallica', title: 'Enter Sandman', platform: 'youtube' },
+        avoid: { keys: ['black sabbath::paranoid'] }
+      })
+    });
+    const { tracks } = await res.json();
+    assert.deepStrictEqual(tracks.map((t) => [t.id, t.artist, t.duration]), [['ccccccccccc', 'AC/DC', 219]]);
+  } finally {
+    global.riffSessionFetch = saved;
+    await stopServer();
+  }
+});

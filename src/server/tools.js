@@ -199,8 +199,10 @@ async function installFfmpeg() {
       const src = findFile(work, exe);
       if (!src) throw new Error(`${exe} not found inside the archive`);
       const dest = path.join(BIN_DIR, exe);
-      fs.copyFileSync(src, dest);
-      if (!IS_WIN) fs.chmodSync(dest, 0o755);
+      // Copied under another name first: closing the app halfway would leave a broken file that counts as installed.
+      fs.copyFileSync(src, dest + '.download');
+      if (!IS_WIN) fs.chmodSync(dest + '.download', 0o755);
+      fs.renameSync(dest + '.download', dest);
     }
   } finally {
     // Leftovers in the temp folder must never fail the install: on Windows, antivirus or the extractor can still
@@ -263,6 +265,15 @@ function toolsStatus() {
 
 const checkStatus = toolsStatus;
 
+// What went wrong, in words a listener understands. The technical message is in the log.
+function explain(e) {
+  const m = `${e.code || ''} ${e.message || ''}`;
+  if (/ENOSPC/.test(m)) return 'Your disk is full. Free up about 1 GB, then try again.';
+  if (/ENOTFOUND|EAI_AGAIN|ECONN|ETIMEDOUT|ENETUNREACH|timeout|socket hang up|aborted|HTTP \d/i.test(m)) return "Couldn't reach GitHub to download this. Check your internet connection, VPN or firewall, then try again.";
+  if (/EPERM|EACCES|EBUSY/.test(m)) return 'Windows or your antivirus blocked the file. Allow Soulleak, then try again.';
+  return e.message;
+}
+
 async function ensureTools() {
   if (state.status === 'downloading') return toolsStatus();
   fs.mkdirSync(BIN_DIR, { recursive: true });
@@ -287,7 +298,7 @@ async function ensureTools() {
   } catch (e) {
     try { logger.error(`Tool download failed: ${state.tool}`, e); } catch (_) {}
     state.status = 'error';
-    state.error = e.message;
+    state.error = explain(e);
   }
   return toolsStatus();
 }
@@ -316,4 +327,4 @@ async function updateYtDlpIfManaged() {
   }
 }
 
-module.exports = { ensureTools, toolsStatus, checkStatus, updateYtDlpIfManaged, expectedHash, ytDlpAsset, ffmpegAsset };
+module.exports = { ensureTools, explain, toolsStatus, checkStatus, updateYtDlpIfManaged, expectedHash, ytDlpAsset, ffmpegAsset };

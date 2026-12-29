@@ -78,6 +78,7 @@ function friendlyError(status, body) {
   if (/email_not_confirmed/.test(both)) return 'Confirm your email first (check your inbox), then sign in.';
   if (/rate limit|over_.*limit|too many/.test(both)) return 'Too many tries. Wait a minute and try again.';
   if (/signup.*disabled|signups not allowed/.test(both)) return 'New accounts are switched off right now.';
+  if (/pgrst202/.test(both)) return 'Password recovery isn\'t switched on for Soulleak Cloud yet.';
   if (status === 401 || status === 403) return 'Your session expired. Sign in again.';
   return msg || `Cloud error (${status})`;
 }
@@ -168,26 +169,30 @@ async function getVault() {
   return row ? { vault: row.vault_data || null, updatedAt: row.updated_at || null } : { vault: null, updatedAt: null };
 }
 
-async function putVault(vault) {
+// Saves only over the copy this PC merged with (`seenAt`). If another PC saved in between, nothing is written and the
+// page syncs again: overwriting would lose the other PC's songs, and its next sync would read that as "deleted here".
+async function putVault(vault, seenAt) {
   const token = await accessToken();
   const row = { user_id: session.user.id, username: session.username || '', vault_data: vault, updated_at: new Date().toISOString() };
   if (Buffer.byteLength(JSON.stringify(row)) > MAX_VAULT_BYTES) throw new Error('Your library is too big to sync (over 8 MB).');
-  try {
-    const out = await request('POST', `/rest/v1/${TABLE}?on_conflict=user_id`, { token, body: row, headers: { Prefer: 'resolution=merge-duplicates,return=representation' } });
-    return { updatedAt: (Array.isArray(out) && out[0] && out[0].updated_at) || row.updated_at };
-  } catch (e) {
-    // Without a unique constraint on user_id the upsert is refused (42P10): update the row, or insert it if there's none.
-    if (!(e.body && (e.body.code === '42P10' || e.body.code === '21000'))) throw e;
-    const upd = await request('PATCH', `/rest/v1/${TABLE}?user_id=eq.${encodeURIComponent(session.user.id)}`, { token, body: row, headers: { Prefer: 'return=representation' } });
-    if (Array.isArray(upd) && upd.length) return { updatedAt: upd[0].updated_at || row.updated_at };
-    await request('POST', `/rest/v1/${TABLE}`, { token, body: row, headers: { Prefer: 'return=minimal' } });
-    return { updatedAt: row.updated_at };
+  const headers = { Prefer: 'return=representation' };
+  const stale = () => Object.assign(new Error('Another PC just synced. Trying again.'), { stale: true });
+  const seen = seenAt ? `eq.${encodeURIComponent(seenAt)}` : 'is.null';
+  let out = await request('PATCH', `/rest/v1/${TABLE}?user_id=eq.${encodeURIComponent(session.user.id)}&updated_at=${seen}`, { token, body: row, headers });
+  if (!out || !out.length) {
+    if (seenAt) throw stale();
+    try {
+      out = await request('POST', `/rest/v1/${TABLE}`, { token, body: row, headers });
+    } catch (e) {
+      throw e.body && e.body.code === '23505' ? stale() : e; // another PC created the row first
+    }
   }
+  return { updatedAt: (out && out[0] && out[0].updated_at) || row.updated_at };
 }
 
 const wrap = (fn) => async (_e, ...args) => {
   try { return { ok: true, ...(await fn(...args)) }; } catch (e) {
-    return { ok: false, error: e.message || String(e), offline: !!e.offline, signedOut: !!e.signedOut || !session };
+    return { ok: false, error: e.message || String(e), offline: !!e.offline, stale: !!e.stale, signedOut: !!e.signedOut || !session };
   }
 };
 
@@ -223,6 +228,33 @@ function initCloud() {
     return publicStatus();
   });
 
+  // Password recovery (supabase/soulleak_recovery.sql). A code is only ever returned to be shown once: never saved or logged.
+  handle('cloud-recovery-new', async () => {
+    const token = await accessToken();
+    return { code: await request('POST', '/rest/v1/rpc/soulleak_new_recovery_code', { token, body: {} }) };
+  });
+
+  handle('cloud-recovery-reset', async ({ username, code, password, localAccountId } = {}) => {
+    const name = normUsername(username);
+    if (!USERNAME_RE.test(name) || !code) throw new Error('Enter your username and recovery code.');
+    if (String(password || '').length < 6) throw new Error('Choose a longer password (at least 6 characters).');
+    if (Buffer.byteLength(String(password)) > 72) throw new Error('Choose a shorter password (72 characters at most).');
+    let next;
+    try {
+      next = await request('POST', '/rest/v1/rpc/soulleak_reset_password', { body: { p_username: name, p_code: String(code), p_password: String(password) } });
+    } catch (e) {
+      // The answer may be lost after the password was changed, and the code only works once.
+      if (e.offline) throw new Error('Soulleak Cloud didn\'t answer. Try signing in with your new password. If that fails, try this again.');
+      throw e;
+    }
+    if (!next) throw new Error('Wrong username or recovery code.');
+    // The password is changed from here on, so the new code must reach the page even if signing in fails.
+    try {
+      takeSession(await request('POST', '/auth/v1/token?grant_type=password', { body: { email: internalEmail(name), password: String(password) } }), { localAccountId, username: name });
+    } catch (e) { console.warn('[cloud] sign-in after a password reset failed:', e.message); }
+    return { ...publicStatus(), code: next };
+  });
+
   handle('cloud-sign-out', async () => {
     const token = session && session.access_token;
     session = null;
@@ -240,11 +272,11 @@ function initCloud() {
     return { updatedAt: (Array.isArray(rows) && rows[0] && rows[0].updated_at) || null };
   });
 
-  handle('cloud-push', async (vault) => {
+  handle('cloud-push', async (vault, seenAt) => {
     if (!vault || typeof vault !== 'object') throw new Error('Nothing to sync.');
-    const p = putVault(vault);
-    pendingPush = p.finally(() => { if (pendingPush === p) pendingPush = null; });
-    return await p;
+    const p = putVault(vault, seenAt);
+    pendingPush = p;
+    try { return await p; } finally { if (pendingPush === p) pendingPush = null; }
   });
 
   // The last synced copy (the "base" of the three-way merge), per cloud user, on disk.

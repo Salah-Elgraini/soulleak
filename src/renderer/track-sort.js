@@ -24,6 +24,24 @@ function backfillAddedAt(tracks, newestFirst) {
   return changed ? list : tracks;
 }
 
+// Imports used to date songs one by one in list order, so "newest" showed the oldest song first. 3+ songs dated
+// within 50 ms of each other and never going down are one import: re-date them so the first is the newest.
+// Songs added one at a time keep their own date.
+function fixImportDates(tracks) {
+  if (!Array.isArray(tracks)) return tracks;
+  let out = tracks;
+  for (let i = 0, j; i < tracks.length; i = j) {
+    for (j = i + 1; j < tracks.length; j++) {
+      const gap = tracks[j] && tracks[j - 1] ? tracks[j].addedAt - tracks[j - 1].addedAt : NaN;
+      if (!(gap >= 0 && gap < 50)) break;
+    }
+    if (j - i < 3) continue;
+    if (out === tracks) out = tracks.slice();
+    for (let k = i; k < j; k++) out[k] = { ...tracks[k], addedAt: tracks[j - 1].addedAt - (k - i) };
+  }
+  return out;
+}
+
 function enableTrackSort(containerOrOpts, onReorderCb) {
   let container = null;
   let onReorder = null;
@@ -332,5 +350,5 @@ if (typeof window !== 'undefined') {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { TRACK_SORT_MODES, sortTracks, backfillAddedAt, enableTrackSort, initTrackSort };
+  module.exports = { TRACK_SORT_MODES, sortTracks, backfillAddedAt, fixImportDates, enableTrackSort, initTrackSort };
 }

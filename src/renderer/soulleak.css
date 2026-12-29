@@ -1158,6 +1158,7 @@ body.sidebar-expanded .sidebar-nav #nav-soul.active {
   --ob-violet: var(--sl-accent);
   --ob-indigo: var(--sl-accent-2);
   --ob-line: rgba(255, 255, 255, 0.07);
+  --ob-well: #07070a; /* boxes set into the page: search, source switch, badges */
   --ob-line-strong: rgb(from var(--sl-accent) r g b / 0.45);
   --ob-glow: 0 0 0 1px rgb(from var(--sl-accent) r g b / 0.85), 0 0 18px rgb(from var(--sl-accent) r g b / 0.35);
   --ob-hover: rgba(255, 255, 255, 0.045);
@@ -1301,7 +1302,7 @@ body.theme-dark .sidebar-nav .nav-item:not(.active):hover,
   padding: 0 4px 0 14px;
   border-radius: 10px;
   border: 1px solid var(--ob-line);
-  background: #07070a;
+  background: var(--ob-well);
   transition: border-color 0.15s ease, box-shadow 0.2s ease;
 }
 
@@ -1575,7 +1576,7 @@ body #sp-home .sp-card:hover .sp-card-cover {
 /* Top search: a squared field with a hairline, violet ring on focus */
 body .top-nav .search-box {
   border-radius: 10px !important;
-  background: #07070a !important;
+  background: var(--ob-well) !important;
   border: 1px solid var(--ob-line) !important;
   box-shadow: none !important;
 }
@@ -1587,7 +1588,7 @@ body .top-nav .search-box:focus-within {
 
 body .platform-pill-switch {
   border-radius: 10px !important;
-  background: #07070a !important;
+  background: var(--ob-well) !important;
   border: 1px solid var(--ob-line) !important;
 }
 
@@ -1898,7 +1899,7 @@ body.sidebar-expanded .sidebar-nav #nav-soul.active .nav-indicator { color: var(
   padding: 12px 14px;
   border-radius: 10px;
   border: 1px solid var(--ob-line);
-  background: #07070a;
+  background: var(--ob-well);
 }
 
 .ob-bp-badge .ob-medal { width: 44px; height: 44px; }
@@ -1997,8 +1998,8 @@ body .track-row .track-row-actions > button.btn-row-queue.btn-icon-pill:not(.btn
 .btn-row-queue.is-queued .i-done { display: block; }
 .btn-row-queue.is-queued { color: var(--sl-accent-soft); }
 /* A queued song keeps its check visible even when the row isn't hovered. */
-.track-row:has(.btn-row-queue.is-queued) .track-row-actions { opacity: 1; }
-.track-row:has(.btn-row-queue.is-queued):not(:hover) .track-row-actions > button:not(.btn-row-queue) { opacity: 0; }
+.track-row:is(.has-queued, .btn-row-queue.is-queued) .track-row-actions { opacity: 1; }
+.track-row:is(.has-queued, .btn-row-queue.is-queued):not(:hover) .track-row-actions > button:not(.btn-row-queue) { opacity: 0; }
 
 /* ---- Up Next button ---- */
 .ob-upnext-btn { position: relative; }
@@ -3447,9 +3448,9 @@ body.theme-dark #playbar .playbar-center {
   height: 100%;
 }
 /* The hover-only buttons next to the title would eat the dock's width; they show on hover instead. */
-body.theme-dark #playbar .playbar-left #btn-edit-current-track,
-body.theme-dark #playbar .playbar-left #btn-playbar-more,
-body.theme-dark #playbar .playbar-left #btn-playbar-share { display: none !important; }
+body:not(.mini) #playbar .playbar-left #btn-edit-current-track,
+body:not(.mini) #playbar .playbar-left #btn-playbar-more,
+body:not(.mini) #playbar .playbar-left #btn-playbar-share { display: none !important; }
 /* They appear only while the pointer is on the song title, laid over the title in its own space (the title fades
    out), so the heart and Add-to buttons never move. */
 body.theme-dark #playbar .playbar-left { position: relative; }
@@ -4044,13 +4045,13 @@ html.force-reduced-motion .sl-hero-fx i { animation: none !important; }
 
 /* ---- Home lighting: on Home the glow comes from the first "For you" cover (locked until a refresh),
    everywhere else from the playing song. ---- */
-body.theme-dark.sl-home-amb #main-content:has(#view-discover.active) {
+body.theme-dark.sl-home-amb #main-content:is([data-active-view="discover"], #view-discover.active) {
   --sl-amb-1: var(--sl-home-1);
   --sl-amb-2: var(--sl-home-2);
   --sl-amb-a: 1;
 }
 /* Advanced > "Ambient light on home page" off: no glow on Home at all. */
-body.theme-dark.sl-home-amb-off #main-content:has(#view-discover.active) { --sl-amb-a: 0 !important; }
+body.theme-dark.sl-home-amb-off #main-content:is([data-active-view="discover"], #view-discover.active) { --sl-amb-a: 0 !important; }
 
 /* ---- Settings > Account: Accounts panel (accounts.js) ---- */
 .sl-accounts {
@@ -4420,12 +4421,12 @@ html.force-reduced-motion span.ob-emblem .em-l { animation: none !important; }
   z-index: -1;
   border-radius: 9px;
   pointer-events: none;
-  background: #07070a;
+  background: var(--ob-well);
 }
 .ob-bp-rank[data-rank="soul-leaker"]::before {
   background: conic-gradient(from 0deg, rgba(168, 85, 247, 0.08), rgba(192, 132, 252, 0.75), rgba(124, 58, 237, 0.1) 40%, rgba(168, 85, 247, 0.08) 60%, rgba(216, 180, 254, 0.6) 80%, rgba(168, 85, 247, 0.08));
 }
-.ob-bp-rank[data-rank="soul-leaker"]::after { background: radial-gradient(120% 140% at 0% 50%, rgba(139, 44, 245, 0.16), transparent 60%), #07070a; }
+.ob-bp-rank[data-rank="soul-leaker"]::after { background: radial-gradient(120% 140% at 0% 50%, rgba(139, 44, 245, 0.16), transparent 60%), var(--ob-well); }
 .ob-bp-rank[data-rank="true-larper"]::before {
   background: conic-gradient(from 0deg, #7c3aed, #ec4899, #e0f2fe, #7c3aed, #be123c, #ec4899, #7c3aed);
   animation-duration: 5s;
@@ -4643,6 +4644,23 @@ body.theme-light .sl-hero {
 }
 body.theme-light .sl-resume:hover { background: rgba(0, 0, 0, 0.04); }
 
+/* The rest of the app in light mode: boxes that were near-black with the theme's dark text on them (the search text
+   could not be read), and white or pale violet text on light panels. */
+body.theme-light {
+  --sl-accent-deep: oklch(from var(--sl-accent) calc(l - 0.12) c h);
+  --ob-line: rgba(0, 0, 0, 0.1);
+  --ob-well: var(--md-sys-color-surface-container-high);
+}
+body.theme-light :is(#main-content, #sidebar, #view-settings) { --sl-accent-soft: var(--sl-accent-deep); }
+body.theme-light .ob-bp-hero { background: linear-gradient(120deg, rgb(from var(--sl-accent) r g b / 0.14), transparent 60%), var(--ob-well); }
+body.theme-light .platform-pill-switch .platform-btn.active,
+body.theme-light .sidebar-nav .nav-item.active,
+body.theme-light .sidebar-nav .nav-item.active :is(.nav-indicator, svg),
+body.theme-light.sidebar-expanded .sidebar-nav :is(#nav-soul, #nav-playback):is(.active, :hover),
+body.theme-light .ob-nav-row:hover,
+body.theme-light :is(.ob-bp-title, .ob-bp-hours strong, .ob-bp-badge-name, .ob-bp-rank-title) { color: var(--md-sys-color-on-surface) !important; }
+body.theme-light :is(.settings-credits-text, .settings-version-tag, .plugins-warn, #discord-status-label, .ob-level-tier, .ob-bp-kicker, .ob-bp-rank-tier) { color: var(--md-sys-color-on-surface-variant) !important; }
+
 /* ---- Hide top titlebar (Advanced): in Soulleak's one-row header the titlebar sits under the search row, so
    collapsing it alone changed nothing. With the setting on, the whole header (search, source switch, Settings,
    window buttons) leaves, the page takes its space, and touching the top edge slides the header back in over it. */
@@ -4851,6 +4869,31 @@ body:not(.sidebar-expanded) .sl-sb-footer { display: none; }
 .sl-support-pill-lg { height: 32px; font-size: 12px; }
 
 
+/* ---- "Soulleak Mobile is out on Android" notice (android-notice.js) ---- */
+.sl-an-card {
+  width: 420px;
+  max-width: calc(100vw - 32px);
+  max-height: 85vh;
+  overflow-y: auto;
+  padding: 24px;
+  border-radius: 18px;
+  border: 1px solid rgba(139, 92, 246, 0.28);
+  background: #0c0c12;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.65);
+  color: #e9e5f5;
+  outline: none;
+  opacity: 0;
+  transform: scale(0.96);
+  transition: transform 0.2s ease, opacity 0.2s ease;
+}
+.modal-backdrop.visible > .sl-an-card { opacity: 1; transform: none; }
+.sl-an-card h3 { margin: 0 0 12px; font: 700 19px/1.3 var(--sl-display, inherit); color: #fff; }
+.sl-an-card p { margin: 0 0 10px; font-size: 13.5px; line-height: 1.55; color: rgba(233, 229, 245, 0.78); }
+.sl-an-card strong { color: #c4b5fd; }
+.sl-an-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
+.sl-an-card .slc-btn:focus-visible { outline: 2px solid #8b5cf6; outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .sl-an-card { transition: none; } }
+
 /* ---- Soulleak Cloud account card (cloud-sync.js) ---- */
 .sl-cloud-card {
   margin: 18px 0 8px;
@@ -4908,5 +4951,7 @@ body:not(.sidebar-expanded) .sl-sb-footer { display: none; }
 .slc-error { margin: 0; padding: 8px 10px; border-radius: 9px; font-size: 12.5px; color: #fecaca; background: rgba(248, 113, 113, 0.1); border: 1px solid rgba(248, 113, 113, 0.25); }
 .slc-error[hidden] { display: none; }
 .slc-submit { margin-top: 2px; height: 40px; }
+.slc-code { display: block; margin: 0 0 12px; padding: 14px 12px; border-radius: 10px; text-align: center; font: 700 17px/1.4 ui-monospace, Consolas, monospace; letter-spacing: 0.06em; color: #fff; background: #08080d; border: 1px solid rgba(139, 92, 246, 0.35); user-select: all; }
+.slc-forgot { align-self: center; font-size: 12.5px; }
 .slc-hint { margin: -2px 0 0; font-size: 11.5px; color: rgba(233, 229, 245, 0.5); }
 .sl-offline-backup-title { display: block; margin-top: 22px; }

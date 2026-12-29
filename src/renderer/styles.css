@@ -1,5 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;600;700&display=swap');
-
 @property --md-sys-color-background { syntax: '<color>'; inherits: true; initial-value: #121214; }
 @property --md-sys-color-surface { syntax: '<color>'; inherits: true; initial-value: #121214; }
 @property --md-sys-color-primary { syntax: '<color>'; inherits: true; initial-value: #1DB954; }
@@ -1779,14 +1777,14 @@ body.perf .artist-link-part { transition: none !important; }
   min-height: 32px;
 }
 
-.main-content:has(#view-artist.active) {
+.main-content:is([data-active-view="artist"], #view-artist.active) {
   padding-left: 0 !important;
   padding-right: 0 !important;
   padding-top: 0 !important;
   scrollbar-width: none !important;
   -ms-overflow-style: none !important;
 }
-.main-content:has(#view-artist.active)::-webkit-scrollbar {
+.main-content:is([data-active-view="artist"], #view-artist.active)::-webkit-scrollbar {
   display: none !important;
   width: 0 !important;
   height: 0 !important;
@@ -3847,7 +3845,7 @@ body.perf .playbar .time-label { transition: none !important; }
   justify-content: space-between;
   padding: 24px 8px 12px 8px;
   margin-top: 16px;
-  opacity: 0.5;
+  opacity: 0.8;
   transition: opacity var(--transition-fast);
 }
 .settings-credits:hover {
@@ -5408,6 +5406,13 @@ button::after, .chip-btn::after, .mix-card::after, .track-row::after, .rail-icon
   inset: -10px;
   z-index: 0;
 }
+/* The hidden buttons in song rows don't need a graphics layer each: that was hundreds of layers per list. */
+.track-row,
+.track-row .track-row-actions > button {
+  backface-visibility: visible;
+  -webkit-backface-visibility: visible;
+}
+.track-row .track-row-actions > button:not(:hover):not(:active) { transform: none; }
 .track-row-artist, .track-row-actions, .track-row-info {
   position: relative;
   z-index: 1;
@@ -8495,7 +8500,7 @@ body.no-clip-fx .main-content { background: transparent !important; }
   text-overflow: ellipsis;
 }
 
-.main-content:has(#view-album.active) {
+.main-content:is([data-active-view="album"], #view-album.active) {
   overflow-y: auto !important;
   overflow-x: hidden !important;
   padding-bottom: 48px !important;

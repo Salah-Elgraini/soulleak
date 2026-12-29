@@ -1,6 +1,6 @@
 {
   "name": "soulleak",
-  "version": "1.1.22",
+  "version": "1.1.28",
   "main": "src/main/main.js",
   "bin": {
     "soulleak": "src/main/cli.js"
@@ -9,24 +9,20 @@
     "start": "electron .",
     "test": "node --test",
     "dist": "electron-builder",
-    "release": "npm version patch && git push --follow-tags",
-    "release:minor": "npm version minor && git push --follow-tags",
-    "release:major": "npm version major && git push --follow-tags"
+    "release": "node scripts/release.js"
   },
   "keywords": [],
   "author": "Ali Hayani Mounir",
   "license": "MIT",
   "description": "Soulleak, a music player.",
   "devDependencies": {
-    "electron": "^41.7.1",
+    "electron": "^42.11.18",
     "electron-builder": "^26.15.3"
   },
   "dependencies": {
     "cfonts": "^3.3.1",
     "discord-rpc": "^4.0.1",
-    "electron-updater": "^6.8.9",
-    "hls.js": "^1.7.1",
-    "tone": "^15.1.22"
+    "electron-updater": "^6.8.9"
   },
   "productName": "Soulleak",
   "updateRepo": "AliHayani/soulleak",
@@ -78,7 +74,7 @@
       "category": "AudioVideo"
     },
     "mac": {
-      "icon": "assets/icon-1024.png",
+      "icon": "assets/icon.png",
       "category": "public.app-category.music",
       "target": [
         {

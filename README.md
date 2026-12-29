@@ -4,7 +4,7 @@
 </p>
 
 <p align="center">
-  <img src="assets/icon-1024.png" width="120" height="120" alt="Soulleak logo">
+  <img src="assets/icon.png" width="120" height="120" alt="Soulleak logo">
 </p>
 
 <h1 align="center">Soulleak</h1>
@@ -19,6 +19,10 @@
 </p>
 
 <p align="center">
+  <a href="https://alihayani.github.io/soulleak/">
+    <img src="https://img.shields.io/badge/Website-0B0A10?style=for-the-badge&logo=googlechrome&logoColor=white" height="40" alt="Soulleak website">
+  </a>
+  &nbsp;
   <a href="https://github.com/AliHayani/soulleak/releases">
     <img src="https://img.shields.io/badge/Download-8B5CF6?style=for-the-badge&logo=windows&logoColor=white" height="40" alt="Download">
   </a>
@@ -119,6 +123,22 @@ Each rank has its own emblem that grows more ornate as you climb: wings at Scrob
 
 While a song plays, your Discord status shows **Listening to Soulleak** with the track, the artist, elapsed time, the cover art, and the Soulleak logo. Active audio effects ride along, e.g. `Shakira · Slowed + reverb`, and update the moment you change them.
 
+## Performance
+
+Soulleak 1.1.25 scrolls long playlists more smoothly, opens faster, and stops downloading the same covers again.
+
+![Soulleak 1.1.25 compared with 1.1.24](assets/performance-1.1.25.png)
+
+| | Before | Now | Result |
+|---|---:|---:|---|
+| Scrolling through songs | 0.25 s | 0.07 s | 3.7x smoother |
+| Lag spikes while scrolling | 0.55 s | 0.24 s | 2.3x shorter |
+| How hard your PC works to scroll | 100% | 19% | 5.3x less |
+| Opening on slow internet | 3.4 s | 0.4 s | 7.6x faster |
+| Opening on normal internet | 1.9 s | 1.3 s | 1.4x faster |
+
+Tested 5 times on each version with 2,000 liked songs, on a basic computer with no graphics card. Your PC will give different numbers.
+
 ## Download and install
 
 Download the latest Windows installer from the [Releases page](https://github.com/AliHayani/soulleak/releases) and run `soulleak-<version>-win-x64.exe`. The installer lets you choose where to install, and uninstalling doesn't delete your data.
@@ -161,7 +181,7 @@ Soulleak is built and tested on Windows 10/11. The Linux and macOS build targets
 
 ## Credits
 
-Soulleak is built on [Riff](https://github.com/rootscripts/riff) by rootscripts. Soulleak's interface, presets, mini-player, ranks, badges, and integrations are by **Ali Hayani Mounir**.
+Soulleak is built on [Riff](https://github.com/rootscripts/riff) by rootscripts. Soulleak's interface, presets, mini-player, ranks, badges, and integrations are by **Ali Hayani Mounir**. The playbar customizer and pop-up volume slider are by [moadbakouch](https://github.com/moadbakouch/soulleak).
 
 ## Disclaimer
 

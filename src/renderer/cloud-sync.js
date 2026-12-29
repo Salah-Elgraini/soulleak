@@ -37,7 +37,7 @@
 
   const DATA_KEYS = new Set(['devsize_playlists', 'devsize_favorites', 'devsize_history']);
   // Settings sync too, except things that belong to this PC or this session, caches, logins and internal flags.
-  const PREF_EXCLUDE = /cache|_v\d+$|defaults_|seeded|migrat|welcome|promo|ctx_tip|token|secret|session|password|auth|cookie|lastfm|spotify|discord|^sl_cloud|active_account|volume|muted|sidebar_width|ui_scale|font_scale|offline_plays|recent_moods|wave_skips|daily_mixes|trending|search_history|settings_cat|bg_url|wallpaper$|audio_device|output_device|sink|window|perf_mode|playback_since|listen_seconds|repeat|shuffle|_platform$|riff_platform|offline_only|vault_sort|download_dir|data_dir|overlay|mini_|pinned_tracks|ignored_update|_tip|_shown|_dismissed/i;
+  const PREF_EXCLUDE = /cache|_v\d+$|defaults_|seeded|migrat|welcome|promo|ctx_tip|token|api_?key|secret|session|password|auth|cookie|proxy|lastfm|spotify|discord|^sl_cloud|active_account|volume|muted|sidebar_width|ui_scale|font_scale|offline_plays|recent_moods|wave_skips|daily_mixes|trending|search_history|settings_cat|bg_url|wallpaper$|audio_device|output_device|sink|window|perf_mode|playback_since|listen_seconds|repeat|shuffle|_platform$|riff_platform|offline_only|vault_sort|download_dir|data_dir|overlay|mini_|pinned_tracks|ignored_update|_tip|_shown|_dismissed/i;
   function isSyncedPref(k) {
     return /^(riff_|soulleak_|devsize_|sl_)/.test(k) && !DATA_KEYS.has(k) && !PREF_EXCLUDE.test(k);
   }
@@ -72,7 +72,7 @@
     if (typeof v === 'string') { try { v = JSON.parse(v); } catch (_) { v = null; } }
     if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
     const prefs = {};
-    Object.entries(obj(v.prefs)).forEach(([k, val]) => { if (typeof val === 'string') prefs[k] = val; });
+    Object.entries(obj(v.prefs)).forEach(([k, val]) => { if (typeof val === 'string' && isSyncedPref(k)) prefs[k] = val; });
     return {
       v: 1,
       playlists: arr(v.playlists).filter((p) => typeof p === 'object').map((p) => Object.assign({}, p, { tracks: arr(p.tracks).filter((t) => typeof t === 'object') })),
@@ -146,7 +146,7 @@
         // A detail (name, cover, description...) keeps the side that changed it; this PC wins a tie.
         merged[k] = (b && same(p[k], b[k]) && k in c) ? c[k] : (k in p ? p[k] : c[k]);
       });
-      merged.tracks = mergeSongs(p.tracks, c.tracks, b ? (b.tracks || []) : null, false);
+      merged.tracks = mergeSongs(p.tracks, c.tracks, b ? (b.tracks || []) : null, true);
       out.push(merged);
     }
     for (const c of C) {
@@ -243,6 +243,7 @@
   async function syncNow(reason) {
     const a = api();
     if (!a || !app) return { ok: false };
+    if (formBusy || recoveryCode) return { ok: false }; // a sync can reload the page: not before the code is saved
     if (syncing) { again = true; return { ok: false, busy: true }; }
     clearTimeout(timer);
     if (!status.signedIn) return { ok: false };
@@ -298,9 +299,13 @@
       }
 
       let pushedAt = null;
-      if (!cloudHasVault || !same(cloud, merged)) {
+      // An older version uploaded settings that must stay on the PC (the DeepL key): save again without them.
+      const cloudHasPrivate = !!cloud && Object.keys(obj(pulled.vault.prefs)).some((k) => !isSyncedPref(k));
+      if (!cloudHasVault || cloudHasPrivate || !same(cloud, merged)) {
         const vault = Object.assign({}, merged, { savedAt: new Date().toISOString(), app: (app.version && app.version()) || '' });
-        const pushed = await a.push(vault);
+        const pushed = await a.push(vault, pulled.updatedAt);
+        // Another PC saved since the pull: merge with its copy and try again.
+        if (pushed && pushed.stale) { retrySoon = true; return { ok: false, retry: true }; }
         if (!pushed || !pushed.ok) throw pushed || { error: 'Sync failed' };
         pushedAt = pushed;
       }
@@ -326,11 +331,12 @@
     } finally {
       syncing = false;
       render();
-      if (reloadAfter) setTimeout(() => location.reload(), 300);
+      if (reloadAfter) { reloading = true; setTimeout(() => location.reload(), 300); }
       else if (again || retrySoon) { again = false; retrySoon = false; schedule(1500); }
     }
   }
   let retrySoon = false;
+  let reloading = false;
   let lastCloudUpdatedAt = null;
   let lastSyncSig = '';
   let lastFullSync = 0;
@@ -385,6 +391,8 @@
   let mode = 'signin';
   let formError = '';
   let formBusy = false;
+  let recoveryCode = ''; // shown until "I saved it"; only ever in memory
+  const prettyCode = () => recoveryCode.replace(/(.{4})(?=.)/g, '$1-');
 
   function ago(ts) {
     const s = Math.max(0, Math.round((Date.now() - ts) / 1000));
@@ -409,7 +417,21 @@
     if (!host) return;
     if (status.unavailable) { host.hidden = true; return; }
     host.hidden = false;
-    if (status.signedIn) {
+    if (recoveryCode) {
+      host.innerHTML = `
+        <div class="slc-head">
+          <span class="slc-logo" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M6.5 19a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 17.6 8.5 5 5 0 0 1 17.5 19h-11Z"/></svg></span>
+          <span class="slc-title">Soulleak Cloud</span>
+        </div>
+        <p class="slc-note"><b>Your recovery code</b></p>
+        <output class="slc-code">${esc(prettyCode())}</output>
+        <p class="slc-note">Save it now: it won't be shown again. It's the only way back in if you forget your password. It works once, replaces any older code, and anyone who has it can open your account.</p>
+        <div class="slc-actions">
+          <button type="button" class="slc-btn" data-slc="copycode">Copy</button>
+          <button type="button" class="slc-btn" data-slc="filecode">Save as file</button>
+          <button type="button" class="slc-btn slc-primary" data-slc="savedcode">I saved it</button>
+        </div>`;
+    } else if (status.signedIn) {
       const name = status.username || (status.email || '').split('@')[0] || 'You';
       const avatar = localStorage.getItem('riff_user_avatar') || '';
       const st = statusLine();
@@ -425,28 +447,33 @@
         <div class="slc-status ${st.cls}"><span class="slc-dot"></span><span>${esc(st.text)}</span></div>
         <div class="slc-actions">
           <button type="button" class="slc-btn slc-primary" data-slc="sync" ${syncing || !linkedHere() ? 'disabled' : ''}>${syncing ? 'Syncing…' : 'Sync now'}</button>
+          <button type="button" class="slc-btn" data-slc="newcode" ${syncing || formBusy ? 'disabled' : ''}>New recovery code</button>
           <button type="button" class="slc-btn" data-slc="signout">Log out</button>
         </div>
-        <p class="slc-note">Playlists, liked songs, history, rank, Soul Playback and settings sync automatically on every PC you sign in on.</p>`;
+        <p class="slc-note">Playlists, liked songs, history, rank, Soul Playback and settings sync automatically on every PC you sign in on. A recovery code lets you set a new password if you forget yours.</p>`;
     } else {
       const up = mode === 'signup';
+      const rec = mode === 'recover';
       host.innerHTML = `
         <div class="slc-head">
           <span class="slc-logo" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M6.5 19a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 17.6 8.5 5 5 0 0 1 17.5 19h-11Z"/></svg></span>
           <span class="slc-title">Soulleak Cloud</span>
         </div>
         <p class="slc-note">Sign in to keep your playlists, liked songs, history and rank on every PC. Nothing on this PC is removed. No email needed: just a username and a password.</p>
-        ${up ? '' : '<p class="slc-callout"><b>New to Soulleak Cloud?</b> Even if you already use Soulleak, start with <button type="button" class="slc-link" data-slc-mode="signup">Create account</button>: your playlists, liked songs and rank on this PC are uploaded to it. Use <b>Sign in</b> on your other PCs.</p>'}
+        ${up || rec ? '' : '<p class="slc-callout"><b>New to Soulleak Cloud?</b> Even if you already use Soulleak, start with <button type="button" class="slc-link" data-slc-mode="signup">Create account</button>: your playlists, liked songs and rank on this PC are uploaded to it. Use <b>Sign in</b> on your other PCs.</p>'}
         <div class="slc-tabs" role="tablist">
           <button type="button" role="tab" class="slc-tab ${up ? '' : 'active'}" data-slc-mode="signin" aria-selected="${!up}">Sign in</button>
           <button type="button" role="tab" class="slc-tab ${up ? 'active' : ''}" data-slc-mode="signup" aria-selected="${up}">Create account</button>
         </div>
         <form class="slc-form" novalidate>
           <label class="slc-field"><span>Username</span><input type="text" name="username" maxlength="20" autocomplete="username" autocapitalize="off" spellcheck="false" required placeholder="${up ? 'a-z, 0-9 and _' : ''}"></label>
-          <label class="slc-field"><span>Password</span><input type="password" name="password" autocomplete="${up ? 'new-password' : 'current-password'}" minlength="6" required placeholder="${up ? 'At least 6 characters' : ''}"></label>
-          ${up ? '<p class="slc-hint">Remember your password: with no email on the account, it can\'t be reset.</p>' : ''}
+          ${rec ? '<label class="slc-field"><span>Recovery code</span><input type="text" name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" required placeholder="XXXX-XXXX-XXXX-XXXX-XXXX"></label>' : ''}
+          <label class="slc-field"><span>${rec ? 'New password' : 'Password'}</span><input type="password" name="password" autocomplete="${up || rec ? 'new-password' : 'current-password'}" minlength="6" required placeholder="${up || rec ? 'At least 6 characters' : ''}"></label>
+          ${up ? '<p class="slc-hint">Next you get a recovery code. Save it: with no email on the account, it\'s the only way to reset a forgotten password.</p>' : ''}
+          ${rec ? '<p class="slc-hint">This signs out your other PCs. No code? If you\'re still signed in on another PC, create one there in Settings > Account.</p>' : ''}
           <p class="slc-error" ${formError ? '' : 'hidden'}>${esc(formError)}</p>
-          <button type="submit" class="slc-btn slc-primary slc-submit" ${formBusy ? 'disabled' : ''}>${formBusy ? 'Please wait…' : (up ? 'Create account' : 'Sign in')}</button>
+          <button type="submit" class="slc-btn slc-primary slc-submit" ${formBusy ? 'disabled' : ''}>${formBusy ? 'Please wait…' : (up ? 'Create account' : rec ? 'Set new password' : 'Sign in')}</button>
+          ${up ? '' : `<button type="button" class="slc-link slc-forgot" data-slc-mode="${rec ? 'signin' : 'recover'}">${rec ? 'Back to sign in' : 'Forgot password?'}</button>`}
         </form>`;
     }
   }
@@ -457,19 +484,24 @@
     const f = new FormData(form);
     const username = String(f.get('username') || '').trim().toLowerCase();
     const password = String(f.get('password') || '');
-    const keep = { username };
+    const code = String(f.get('code') || '').trim();
+    const keep = { username, code };
     formError = '';
     if (!username || !password) formError = 'Enter your username and password.';
     else if (mode === 'signup' && !/^[a-z0-9_]{3,20}$/.test(username)) formError = 'Usernames are 3 to 20 characters: a-z, 0-9 and _.';
-    else if (mode === 'signup' && password.length < 6) formError = 'Choose a longer password (at least 6 characters).';
+    else if (mode === 'recover' && !code) formError = 'Enter your recovery code.';
+    else if (mode !== 'signin' && password.length < 6) formError = 'Choose a longer password (at least 6 characters).';
     if (formError) { render(); refill(keep); return; }
     formBusy = true;
     render(); refill(keep);
     let res = null;
+    let newCode = '';
+    const did = mode; // a tab can be clicked while this waits
     try {
-      res = mode === 'signup'
-        ? await a.signUp({ username, password, localAccountId: activeLocalId() })
-        : await a.signIn({ username, password, localAccountId: activeLocalId() });
+      const login = { username, password, localAccountId: activeLocalId() };
+      res = did === 'signup' ? await a.signUp(login) : did === 'recover' ? await a.resetPassword({ ...login, code }) : await a.signIn(login);
+      if (res && res.ok && did === 'recover') newCode = res.code;
+      if (res && res.ok && did === 'signup' && res.signedIn) newCode = await newRecoveryCode();
     } catch (e) {
       res = { ok: false, error: 'Soulleak Cloud didn\'t answer. Try again in a moment.' };
     }
@@ -482,16 +514,31 @@
       return;
     }
     status = res;
+    delete status.code;
+    recoveryCode = newCode;
+    mode = 'signin';
     render();
-    toast(mode === 'signup' ? `Welcome, ${res.username}! Your library is being backed up to Soulleak Cloud` : `Signed in as ${res.username}`, 'success');
+    if (did === 'recover') toast('Your password was changed', 'success');
+    else toast(did === 'signup' ? `Welcome, ${res.username}! Your library is being backed up to Soulleak Cloud` : `Signed in as ${res.username}`, 'success');
     syncNow('signin');
   }
 
-  function refill({ username }) {
+  // '' when there is none (offline, or recovery isn't set up): the account works without it, and the card can make one later.
+  async function newRecoveryCode() {
+    let r = null;
+    try { r = await api().newRecovery(); } catch (_) { r = null; }
+    if (r && r.ok && r.code) return r.code;
+    toast(`No recovery code yet. ${(r && r.error) || 'Try again in a moment.'}`, 'error');
+    return '';
+  }
+
+  function refill({ username, code }) {
     const host = document.getElementById('sl-cloud-card');
     if (!host) return;
     const u = host.querySelector('input[name="username"]');
     if (u && username) u.value = username;
+    const c = host.querySelector('input[name="code"]');
+    if (c && code) c.value = code;
   }
 
   function wire() {
@@ -504,9 +551,31 @@
       const btn = e.target.closest('[data-slc]');
       if (!btn) return;
       if (btn.dataset.slc === 'sync') syncNow('manual');
+      if (btn.dataset.slc === 'newcode' && !syncing && !formBusy) {
+        formBusy = true;
+        render();
+        recoveryCode = await newRecoveryCode();
+        formBusy = false;
+        render();
+      }
+      if (btn.dataset.slc === 'copycode') {
+        try { await navigator.clipboard.writeText(prettyCode()); toast('Recovery code copied', 'success'); } catch (_) { toast('Couldn\'t copy. Write the code down instead', 'error'); }
+      }
+      if (btn.dataset.slc === 'filecode') {
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(new Blob([`Soulleak Cloud recovery code\r\n\r\nUsername: ${status.username || ''}\r\nCode: ${prettyCode()}\r\n\r\nKeep this private. Anyone who has it can open your account.\r\n`], { type: 'text/plain' }));
+        link.download = 'soulleak-recovery-code.txt';
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+      }
+      if (btn.dataset.slc === 'savedcode') {
+        recoveryCode = '';
+        render();
+        syncNow('signin');
+      }
       if (btn.dataset.slc === 'signout') {
         // Push what's here first, so nothing done since the last sync is left behind.
-        if (linkedHere()) await syncNow('signout');
+        if (linkedHere() && (await syncNow('signout')).retry) await syncNow('signout');
         let r = null;
         try { r = await api().signOut(); } catch (_) { r = null; }
         status = r && r.ok ? r : { signedIn: false };
@@ -557,6 +626,6 @@
     else start();
   }
 
-  window.SoulleakCloud = { attach, syncNow: () => syncNow('manual'), status: () => Object.assign({}, status), _merge: merge, _isSyncedPref: isSyncedPref };
+  window.SoulleakCloud = { attach, syncNow: () => syncNow('manual'), status: () => Object.assign({}, status), busy: () => syncing || reloading, _merge: merge, _isSyncedPref: isSyncedPref };
   if (typeof module !== 'undefined') module.exports = { merge, mergeSongs, mergePlaylists, mergeHistory, mergePrefs, isSyncedPref };
 })();

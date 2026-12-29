@@ -34,6 +34,10 @@
       this.masterGain = null;
       this.analyserNode = null;
       this.normGain = null;
+      this.bassIn = null;
+      this.bassDry = null;
+      this._bass = null;
+      this._bassTeardown = null;
       this.normLimiter = null;
       this.levelAnalyser = null;
       this.levelBuf = null;
@@ -56,6 +60,7 @@
         speed: 1.0,
         speedPitch: 1.0,
         pitch: 0,
+        bassEnhance: 0,
         reverb: 0,
         distortion: 0,
         volume: 1.0,
@@ -240,7 +245,14 @@
           this.fadeGain = this.ctx.createGain();
           this.fadeGain.gain.value = 1.0;
           this.masterGain.connect(this.normGain);
-          this.normGain.connect(this.normLimiter);
+          // Bass Enhance slot (after all other effects, signatures, headphone EQ, remaster and normalizer,
+          // right before the safety limiter & visualizer): stays active alongside any preset or effect.
+          this.bassIn = this.ctx.createGain();
+          this.bassDry = this.ctx.createGain();
+          this.bassDry.gain.value = 1.0;
+          this.normGain.connect(this.bassIn);
+          this.bassIn.connect(this.bassDry);
+          this.bassDry.connect(this.normLimiter);
           this.hpPreamp = this.ctx.createGain();
           this.hpFilters = [];
           // Signature preset slot (see _applySignature).
@@ -856,6 +868,109 @@
       }
     }
 
+    // ---- Bass Enhance: deep sub-bass shelf, kick punch, low-mid cleanup and parallel harmonic warmth ----
+    _buildBassEnhance(ctx) {
+      ctx = ctx || this.ctx;
+      const nodes = [];
+      const N = (n) => { nodes.push(n); return n; };
+      const gain = (v) => { const g = N(ctx.createGain()); g.gain.value = v; return g; };
+      const biquad = (type, f, q, g) => {
+        const b = N(ctx.createBiquadFilter());
+        b.type = type;
+        b.frequency.value = f;
+        if (q !== undefined) b.Q.value = q;
+        if (g !== undefined) b.gain.value = g;
+        return b;
+      };
+
+      const input = gain(1);
+      const trim = gain(1);
+      // Cut inaudible sub-28 Hz rumble so the limiter and drivers stay tight.
+      const subHp = biquad('highpass', 28, 0.707);
+      const punch = biquad('peaking', 58, 1.0, 0);
+      const shelf = biquad('lowshelf', 90, undefined, 0);
+      const mud = biquad('peaking', 260, 1.2, 0);
+      const sum = gain(1);
+
+      input.connect(trim);
+      trim.connect(subHp);
+      subHp.connect(punch);
+      punch.connect(shelf);
+      shelf.connect(mud);
+      mud.connect(sum);
+
+      // Parallel harmonic bass exciter: warm low-end saturation adds upper-bass harmonics
+      // so the enhanced bass cuts through on both headphones and smaller speakers.
+      const excLp = biquad('lowpass', 130, 0.707);
+      const excDrive = gain(3.0);
+      const exciter = N(ctx.createWaveShaper());
+      exciter.oversample = '2x';
+      const n = 1024;
+      const curve = new Float32Array(n);
+      for (let i = 0; i < n; i++) {
+        const x = (i * 2) / (n - 1) - 1;
+        curve[i] = Math.tanh(2.2 * x) / Math.tanh(2.2);
+      }
+      exciter.curve = curve;
+      const excHp = biquad('highpass', 45, 0.707);
+      const excClean = biquad('lowpass', 280, 0.707);
+      const excWet = gain(0);
+
+      trim.connect(excLp);
+      excLp.connect(excDrive);
+      excDrive.connect(exciter);
+      exciter.connect(excHp);
+      excHp.connect(excClean);
+      excClean.connect(excWet);
+      excWet.connect(sum);
+
+      const output = gain(1);
+      sum.connect(output);
+      return { input, output, nodes, params: { trim, punch, shelf, mud, excWet } };
+    }
+
+    _applyBassEnhance(amount) {
+      if (!this.ctx || !this.bassIn || !this.bassDry || !this.normLimiter) return;
+      const a = Math.max(0, Math.min(1, (Number(amount) || 0) / 100));
+      const now = this.ctx.currentTime;
+      if (a > 0) {
+        clearTimeout(this._bassTeardown);
+        if (!this._bass) {
+          const chain = this._buildBassEnhance(this.ctx);
+          chain.wet = this.ctx.createGain();
+          chain.wet.gain.setValueAtTime(0, now);
+          this.bassIn.connect(chain.input);
+          chain.output.connect(chain.wet);
+          chain.wet.connect(this.normLimiter);
+          this._bass = chain;
+        }
+        const c = this._bass;
+        const q = c.params;
+        this._glide(q.trim.gain, Math.pow(10, (-3.0 * a) / 20));
+        this._glide(q.punch.gain, 4.5 * a);
+        this._glide(q.shelf.gain, 11.0 * a);
+        this._glide(q.mud.gain, -2.5 * a);
+        this._glide(q.excWet.gain, 0.26 * a);
+        this._glide(c.wet.gain, 1);
+        this._glide(this.bassDry.gain, 0);
+      } else {
+        const c = this._bass;
+        if (!c) {
+          this._glide(this.bassDry.gain, 1);
+          return;
+        }
+        this._glide(c.wet.gain, 0);
+        this._glide(this.bassDry.gain, 1);
+        clearTimeout(this._bassTeardown);
+        this._bassTeardown = setTimeout(() => {
+          if ((Number(this.audioSettings.bassEnhance) || 0) > 0 || this._bass !== c) return;
+          try { this.bassIn.disconnect(c.input); } catch (_) {}
+          [c.input, ...c.nodes, c.output, c.wet].forEach((x) => { try { x.disconnect(); } catch (_) {} });
+          this._bass = null;
+        }, 250);
+      }
+    }
+
     // ---- Normalizer stage B: while on, a mastering limiter catches what the boost pushes up ----
     setNormalizeEnabled(on) {
       this.normalizeOn = !!on;
@@ -1044,6 +1159,7 @@
       }
 
       if (this.graphInitialized) this._updateRouting();
+      this._applyBassEnhance(s.bassEnhance || 0);
       this._applySpatial(s.spatial8d || 0);
       this._applySignature(s.signature || '');
       this._applyMasterVolume();
@@ -1213,7 +1329,7 @@
       const eqMod = s.eq ? (s.eq.low !== 0 || s.eq.mid !== 0 || s.eq.high !== 0) : false;
       const eqBandsMod = Array.isArray(s.eqBands) ? s.eqBands.some(v => v !== 0) : false;
       return s.speed !== 1.0 || s.speedPitch !== 1.0 || s.pitch !== 0 ||
-        s.reverb !== 0 || s.distortion !== 0 || s.volume !== 1.0 || s.echo !== 0 || (s.spatial8d || 0) > 0 || !!s.signature || eqMod || eqBandsMod;
+        (s.bassEnhance || 0) > 0 || s.reverb !== 0 || s.distortion !== 0 || s.volume !== 1.0 || s.echo !== 0 || (s.spatial8d || 0) > 0 || !!s.signature || eqMod || eqBandsMod;
     }
 
 
@@ -1469,16 +1585,37 @@
       return offline.startRendering();
     }
 
-    // Same 8D orbit as live playback, so a downloaded "8D Audio" version sounds like what you heard.
+    // Same Bass Enhance + 8D orbit as live playback, so a downloaded version sounds like what you heard.
     _connectOfflineOutput(offline, master, s) {
+      let sourceNode = master;
+      const bassAmt = Math.max(0, Math.min(1, (Number(s && s.bassEnhance) || 0) / 100));
+      if (bassAmt > 0) {
+        const chain = this._buildBassEnhance(offline);
+        const q = chain.params;
+        q.trim.gain.value = Math.pow(10, (-3.0 * bassAmt) / 20);
+        q.punch.gain.value = 4.5 * bassAmt;
+        q.shelf.gain.value = 11.0 * bassAmt;
+        q.mud.gain.value = -2.5 * bassAmt;
+        q.excWet.gain.value = 0.26 * bassAmt;
+        const limiter = offline.createDynamicsCompressor();
+        limiter.threshold.value = -2;
+        limiter.knee.value = 0;
+        limiter.ratio.value = 20;
+        limiter.attack.value = 0.003;
+        limiter.release.value = 0.1;
+        sourceNode.connect(chain.input);
+        chain.output.connect(limiter);
+        sourceNode = limiter;
+      }
+
       const a = Math.max(0, Math.min(1, Number(s && s.spatial8d) || 0));
       if (a <= 0) {
-        master.connect(offline.destination);
+        sourceNode.connect(offline.destination);
         return;
       }
       const dry = offline.createGain();
       dry.gain.value = 1 - a;
-      master.connect(dry).connect(offline.destination);
+      sourceNode.connect(dry).connect(offline.destination);
 
       const panner = offline.createPanner();
       panner.panningModel = 'HRTF';
@@ -1502,7 +1639,7 @@
 
       const wet = offline.createGain();
       wet.gain.value = a * 1.6;
-      master.connect(panner);
+      sourceNode.connect(panner);
       panner.connect(wet).connect(offline.destination);
     }
 

@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Soulleak: free music app for Windows and Android</title>
+<meta name="description" content="Soulleak is a free music app for Windows and Android. Play YouTube Music, SoundCloud and your Spotify playlists, add slowed + reverb live, and listen offline.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://api.github.com data:; media-src blob:; base-uri 'none'; form-action 'none'">
+<meta name="theme-color" content="#050508">
+<meta name="color-scheme" content="dark">
+<!-- CONFIG: these four addresses, the app data below, sitemap.xml and the paths in 404.html must be absolute. They assume GitHub Pages at alihayani.github.io/soulleak/.
+     Change them all if the site is published anywhere else. -->
+<link rel="canonical" href="https://alihayani.github.io/soulleak/">
+<meta property="og:url" content="https://alihayani.github.io/soulleak/">
+<meta property="og:image" content="https://alihayani.github.io/soulleak/assets/img/og.png">
+<meta name="twitter:image" content="https://alihayani.github.io/soulleak/assets/img/og.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Soulleak">
+<meta property="og:title" content="Soulleak: your music, messed up on purpose">
+<meta property="og:description" content="A free music app for Windows and Android. Bend any song live, and keep it offline.">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The Soulleak drop on a violet page with black liquid leaking from the top">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Soulleak",
+  "alternateName": "Soulleak Music App",
+  "description": "A free music app for YouTube Music, YouTube, SoundCloud and your Spotify playlists, with live presets such as slowed + reverb, nightcore and 8D audio.",
+  "url": "https://alihayani.github.io/soulleak/",
+  "image": "https://alihayani.github.io/soulleak/assets/img/og.png",
+  "applicationCategory": "MultimediaApplication",
+  "operatingSystem": "Windows 10, Windows 11, Android 8.0",
+  "downloadUrl": "https://github.com/AliHayani/soulleak/releases",
+  "sameAs": "https://github.com/AliHayani/soulleak",
+  "license": "https://github.com/AliHayani/soulleak/blob/soulleak/LICENSE",
+  "isAccessibleForFree": true,
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+  "author": { "@type": "Person", "name": "Ali Hayani Mounir", "url": "https://github.com/AliHayani" }
+}
+</script>
+<link rel="icon" href="./assets/img/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="./css/site.css">
+<script src="./js/audio.js" defer></script>
+<script src="./js/beat.js" defer></script>
+<script src="./js/gl.js" defer></script>
+<script src="./js/scene.js" defer></script>
+<script src="./js/liquid.js" defer></script>
+<script src="./js/drop.js" defer></script>
+<script src="./js/fall.js" defer></script>
+<script src="./js/story.js" defer></script>
+<script src="./js/vault.js" defer></script>
+<script src="./js/ranks.js" defer></script>
+<script src="./js/page.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<div class="fall" id="fall" aria-hidden="true" hidden>
+  <i></i>
+  <svg viewBox="6 2 52 76"><path d="M32 2C32 2 6 30 6 52A26 26 0 0 0 58 52C58 30 32 2 32 2Z"/><path d="M17 50C18 42 22 35 27 29"/></svg>
+</div>
+<header class="bar">
+  <a class="brand" href="#top" translate="no">
+    <svg viewBox="4 0 56 80" aria-hidden="true"><path d="M32 2C32 2 6 30 6 52A26 26 0 0 0 58 52C58 30 32 2 32 2Z" fill="currentColor"/></svg>
+    Soulleak
+  </a>
+  <nav class="links" aria-label="Main">
+    <a href="#app">The app</a>
+    <a href="#offline">Offline</a>
+    <a href="#ranks">Ranks</a>
+    <a href="#phone">Phone</a>
+    <a href="https://github.com/AliHayani/soulleak">GitHub</a>
+  </nav>
+  <a class="btn btn-light btn-small" href="#download">Download</a>
+  <button class="menu-btn" id="menu-open" type="button" aria-haspopup="dialog" aria-controls="menu" aria-label="Open menu">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16M4 16h16"/></svg>
+  </button>
+</header>
+
+<dialog class="menu" id="menu" aria-label="Menu">
+  <button class="menu-btn" id="menu-close" type="button" aria-label="Close menu">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+  </button>
+  <nav aria-label="Menu">
+    <a href="#app">The app</a>
+    <a href="#offline">Offline</a>
+    <a href="#ranks">Ranks</a>
+    <a href="#phone">Phone</a>
+    <a href="#download">Download</a>
+    <a href="https://github.com/AliHayani/soulleak">GitHub</a>
+  </nav>
+</dialog>
+
+<main id="main">
+  <section class="hero" id="top">
+    <canvas class="scene" id="scene" aria-hidden="true"></canvas>
+    <div class="hero-in">
+      <div class="word" id="word" aria-hidden="true" translate="no">Soulleak</div>
+      <div class="pitch">
+        <h1><span class="heard">Soulleak: </span>Your music, messed up on purpose</h1>
+        <p class="lead">Soulleak is a free music app for YouTube Music, YouTube, SoundCloud and your Spotify playlists. It slows, drowns and bends any song while it plays.</p>
+      </div>
+      <div class="deck" role="group" aria-labelledby="deck-title">
+        <button class="play" id="play" type="button" aria-label="Play the demo">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-play" d="M8 5.2v13.6L19 12z"/><path class="i-pause" d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z"/></svg>
+          </button>
+        <div class="deck-text">
+          <h2 id="deck-title">Try the presets</h2>
+          <p id="deck-note" aria-live="polite">Press play, then pick one</p>
+          <label class="dial" id="dial" hidden><span id="dial-name">Door</span><input id="dial-in" type="range" min="0" max="100" value="0"><output id="dial-out" for="dial-in">0%</output></label>
+        </div>
+        <div class="presets" id="presets">
+          <button type="button" data-preset="original" aria-pressed="true">Original</button>
+          <button type="button" data-preset="slowed" aria-pressed="false">Slowed + Reverb</button>
+          <button type="button" data-preset="nightcore" aria-pressed="false">Nightcore</button>
+          <button type="button" data-preset="8d" aria-pressed="false">8D Audio</button>
+          <button type="button" data-preset="bathroom" aria-pressed="false">3AM Bathroom</button>
+          <button type="button" data-preset="ethereal" aria-pressed="false">Ethereal Drift</button>
+          <button type="button" data-preset="soulbleed" aria-pressed="false">Soulbleed</button>
+          <button type="button" data-preset="vhs" aria-pressed="false">VHS Melt</button>
+        </div>
+        <div class="own">
+          <button class="own-btn" id="own-pick" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm11-2a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/></svg><span id="own-label">Use your own song</span></button>
+          <p id="own-note" aria-live="polite">Pick an audio file or drop it on the page. It never leaves your device.</p>
+          <button class="own-btn" id="own-off" type="button" hidden>Back to the demo</button>
+          <input id="own-file" type="file" accept="audio/*,.mp3,.wav,.m4a,.aac,.flac,.ogg,.opus" hidden>
+        </div>
+      </div>
+    </div>
+    <canvas id="leak" aria-hidden="true"></canvas>
+  </section>
+
+  <section class="wrap app" id="app">
+    <div class="split-head">
+      <h2>YouTube, SoundCloud and your files in one music app</h2>
+      <p>Every preset sits on the playbar, and works on whatever is playing.</p>
+    </div>
+    <figure class="shot">
+      <img src="./assets/img/playlist-1200.webp" srcset="./assets/img/playlist-1200.webp 1200w, ./assets/img/playlist-2400.webp 2400w" sizes="(min-width: 1280px) 1216px, 94vw" width="1200" height="716" alt="Soulleak on Windows: a playlist called Night shift, with the song Wet Asphalt playing Slowed and Reverb">
+      <figcaption>Soulleak 1.1.25 on Windows. The songs and covers in these pictures are made up.</figcaption>
+    </figure>
+  </section>
+
+  <section class="lyrics">
+    <picture>
+      <source media="(max-width: 820px)" srcset="./assets/img/lyrics-phone.webp" width="1144" height="858">
+      <img src="./assets/img/lyrics-1200.webp" srcset="./assets/img/lyrics-1200.webp 1200w, ./assets/img/lyrics-2400.webp 2400w" sizes="100vw" width="1200" height="716" loading="lazy" alt="Fullscreen lyrics in Soulleak, with the current line lit up">
+    </picture>
+    <div class="wrap lyrics-text">
+      <h2>Fullscreen lyrics, in time with the song</h2>
+      <p class="lit" id="lit">The room takes its light from the cover. The wave moves with the beat. You pick the typeface and the color.</p>
+    </div>
+  </section>
+
+  <section class="wrap habits">
+    <div class="mini">
+      <img src="./assets/img/mini.webp" width="1380" height="228" loading="lazy" alt="The Soulleak mini-player: cover, title, presets, playback buttons and volume in one slim strip">
+      <div>
+        <h2>A mini-player that sits on your game</h2>
+        <p>Press <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>I</kbd> from anywhere. It shows up on top without taking your keyboard, and snaps to the nearest corner.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="story">
+    <h2 class="wrap">What else it does</h2>
+    <div class="wrap story-in">
+    <canvas class="shape" id="shape" aria-hidden="true"></canvas>
+    <dl class="facts" id="facts">
+      <div><dt>Soul Search</dt><dd>Type a mood like “late night drive” and get the most played community playlists for it, from YouTube, SoundCloud and Spotify.</dd></div>
+      <div><dt>Listen Together</dt><dd>Open a room, send the 6-character code, and everyone hears the same song in sync.</dd></div>
+      <div><dt>Bring your playlists</dt><dd>Import from Spotify, Apple Music, Deezer, YouTube Music, SoundCloud and Yandex Music.</dd></div>
+      <div><dt>Discord status</dt><dd>Friends see the song, the artist, and the preset you put on it.</dd></div>
+      <div><dt>A proper goodbye</dt><dd>Close the app and the song winds down like a record stopping. Press pause up top to hear it.</dd></div>
+    </dl>
+    </div>
+  </section>
+
+  <section class="offline" id="offline">
+    <div class="wrap offline-in">
+      <canvas class="shape" id="vault" aria-hidden="true"></canvas>
+      <div class="saves" id="saves">
+        <div>
+          <h2>The songs you love stay when the internet goes</h2>
+          <p>Like a song, or play it twice, and Soulleak saves it on your PC by itself. The Offline Vault keeps them all in one playlist.</p>
+        </div>
+        <div>
+          <h3>Half a song doesn’t get in</h3>
+          <p>Downloads that arrive cut off are thrown away, so you don’t find half a song on the train.</p>
+        </div>
+        <div>
+          <h3>You set the limit</h3>
+          <p>You choose how many plays it takes and how much space the vault can use.</p>
+        </div>
+      </div>
+    </div>
+    <div class="wrap">
+      <figure class="shot">
+        <img src="./assets/img/vault-1200.webp" srcset="./assets/img/vault-1200.webp 1200w, ./assets/img/vault-2400.webp 2400w" sizes="(min-width: 1280px) 1216px, 94vw" width="1200" height="716" loading="lazy" alt="The Offline Vault in Soulleak: eight saved songs that play with no internet">
+      </figure>
+    </div>
+  </section>
+
+  <section class="ranks" id="ranks">
+    <div class="climb" id="climb"><div class="climb-in">
+    <canvas class="stairs" id="stairs" aria-hidden="true"></canvas>
+    <div class="wrap split-head">
+      <h2>Rank up by listening</h2>
+      <p>Only real playback counts. Paused or muted time doesn’t.</p>
+      <div class="rank-now" id="rank-now" aria-hidden="true"><b></b><span></span></div>
+    </div>
+    <ol class="wrap ladder" id="ladder">
+      <li data-min="0"><img src="./assets/ranks/spawn.svg" width="64" height="64" loading="lazy" alt=""><b>Spawn</b><span>Start</span></li>
+      <li data-min="30"><img src="./assets/ranks/wanderer.svg" width="64" height="64" loading="lazy" alt=""><b>Wanderer</b><span>30 min</span></li>
+      <li data-min="90"><img src="./assets/ranks/aux-owner.svg" width="64" height="64" loading="lazy" alt=""><b>Aux Owner</b><span>1.5 h</span></li>
+      <li data-min="210"><img src="./assets/ranks/gatekeeper.svg" width="64" height="64" loading="lazy" alt=""><b>Gatekeeper</b><span>3.5 h</span></li>
+      <li data-min="420"><img src="./assets/ranks/scrobbler.svg" width="64" height="64" loading="lazy" alt=""><b>Scrobbler</b><span>7 h</span></li>
+      <li data-min="1440"><img src="./assets/ranks/soul-leaker.svg" width="64" height="64" loading="lazy" alt=""><b>Soul Leaker</b><span>24 h</span></li>
+      <li data-min="3000"><img src="./assets/ranks/true-larper.svg" width="64" height="64" loading="lazy" alt=""><b>True Larper</b><span>50 h</span></li>
+    </ol>
+    </div></div>
+    <div class="wrap">
+    <div class="yours">
+      <p id="yours">You’re a Spawn on this page. Play the demo and the clock starts.</p>
+      <div class="meter" aria-hidden="true"><i id="meter"></i></div>
+    </div>
+    <dl class="badges">
+      <div><dt>Parasocial</dt><dd>10 hours on one artist</dd></div>
+      <div><dt>Hyperfixated</dt><dd>2 hours looping one song</dd></div>
+      <div><dt>Terminally Online</dt><dd>100 hours of listening</dd></div>
+    </dl>
+    </div>
+  </section>
+
+  <section class="wrap phone" id="phone">
+    <h2>Take your playlists to your phone</h2>
+    <div class="phone-cols">
+      <div>
+        <h3>Soulleak on Android</h3>
+        <p>Search, downloads, synced lyrics, 8D audio, an equalizer and Listen Together, on your phone. It’s an unofficial community version by <a href="https://github.com/Salah-Elgraini/soulleak" translate="no">Salah-Elgraini</a>.</p>
+      </div>
+      <div>
+        <h3>One account, if you want it</h3>
+        <p>A free Soulleak Cloud account keeps your playlists, liked songs, history and rank the same on every PC and on your phone. You don’t need one to listen.</p>
+      </div>
+      <div>
+        <h3>Move house in one file</h3>
+        <p>Export your account to a backup file and open it on another PC. You can keep several accounts and switch between them.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="get" id="download">
+    <div class="wrap">
+      <h2>Download <br>Soulleak</h2>
+      <p class="lead">Free and open source. No ads, and no account needed.</p>
+      <canvas class="soul" id="soul" aria-hidden="true"></canvas>
+      <div class="gets">
+        <div>
+          <h3>Windows</h3>
+          <p class="ver" data-ver="win">Latest version, on GitHub</p>
+          <a class="btn btn-light" data-dl="win" href="https://github.com/AliHayani/soulleak/releases">Download for Windows</a>
+          <p>Windows 10 or 11, 64-bit. The installer isn’t code-signed yet, so Windows may say it “protected your PC”. Choose <b>More info</b>, then <b>Run anyway</b>.</p>
+          <details class="sum" data-sum="win" hidden><summary>Check the file (SHA-256)</summary><p>This code should match the one you get for <span></span>.</p><code></code></details>
+        </div>
+        <div>
+          <h3>Android</h3>
+          <p class="ver" data-ver="android">Latest version, on GitHub</p>
+          <a class="btn btn-line" data-dl="android" href="https://github.com/Salah-Elgraini/soulleak/releases">Download the APK</a>
+          <p>Android 8.0 or newer, no iPhone version yet. Android asks you to allow installs from your browser. This is a community build, so have a look at its page first.</p>
+          <details class="sum" data-sum="android" hidden><summary>Check the file (SHA-256)</summary><p>This code should match the one you get for <span></span>.</p><code></code></details>
+        </div>
+      </div>
+      <a class="fine" href="https://github.com/AliHayani/soulleak/releases">All releases on GitHub</a>
+    </div>
+  </section>
+</main>
+
+<!-- Follows the visitor down the page once something has played, like the app's mini-player. -->
+<div class="strip" id="strip" role="group" aria-label="Player" hidden>
+  <button class="play" id="strip-play" type="button" aria-label="Pause">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-play" d="M8 5.2v13.6L19 12z"/><path class="i-pause" d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z"/></svg>
+  </button>
+  <span class="strip-name" id="strip-name">Demo loop</span>
+  <select id="strip-preset" aria-label="Preset"></select>
+</div>
+<div class="drop" id="drop" aria-hidden="true"><b>Drop your song</b></div>
+
+<footer class="wrap foot">
+  <p><span translate="no">Soulleak</span> by Ali Hayani Mounir. Released under the <a href="https://github.com/AliHayani/soulleak/blob/soulleak/LICENSE">MIT license</a>.</p>
+  <p>You’re responsible for following the terms of the services you listen to, and copyright law.</p>
+  <nav aria-label="Footer">
+    <a href="https://github.com/AliHayani/soulleak">Source code</a>
+    <a href="https://github.com/AliHayani/soulleak/releases">Releases</a>
+    <a href="https://github.com/AliHayani/soulleak/issues">Report a problem</a>
+  </nav>
+</footer>
+</body>
+</html>
