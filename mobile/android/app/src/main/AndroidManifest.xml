@@ -43,6 +43,11 @@
             </intent-filter>
         </service>
 
+        <!-- Android reports here how an in-app update is going -->
+        <receiver
+            android:name=".soul.UpdateReceiver"
+            android:exported="false" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
@@ -57,8 +62,9 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
-    <!-- In-app updates: Android still asks before anything is installed -->
+    <!-- In-app updates. They only start when you tap Update; from Android 12 the installer needn't ask again -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- "On this phone": asked for only when that screen is opened -->
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />

@@ -188,17 +188,25 @@ Shuffle off|Перемешивание выключено|Перемішуван
 Songs, artists, albums|Песни, артисты, альбомы|Пісні, артисти, альбоми
 late night drive, ranked grind…|ночная поездка, рейтинговые игры…|нічна поїздка, рейтингові ігри…
 Paste a playlist link|Вставь ссылку на плейлист|Встав посилання на плейлист
+Month by month|По месяцам|За місяцями
+Peak month|Лучший месяц|Найкращий місяць
+Longest on one song|Дольше всего одна песня|Найдовше одна пісня
+Share card|Поделиться|Поділитися
+Replay|Повторить|Повторити
+RANK UNLOCKED|РАНГ ОТКРЫТ|РАНГ ВІДКРИТО
+Claim rank|Забрать ранг|Забрати ранг
+Everyone else went to bed. You played one more song.|Все уже ушли спать. Ты включил ещё одну песню.|Усі вже пішли спати. Ти ввімкнув ще одну пісню.
 Search your files|Поиск по файлам|Пошук файлів`;
   const col = lang === 'ru' ? 1 : 2, dict = {};
   D.split('\n').forEach((l) => { const p = l.split('|'); dict[p[0]] = p[col]; });
   const form = (n, f) => { const a = n % 10, b = n % 100; return a === 1 && b !== 11 ? f[0] : a > 1 && a < 5 && (b < 12 || b > 14) ? f[1] : f[2]; };
-  const W = lang === 'ru' ? { song: ['песня', 'песни', 'песен'], play: ['прослушивание', 'прослушивания', 'прослушиваний'], rank: 'Ранг $1 из 7', h: 'ч', min: 'мин', minutes: ['минута', 'минуты', 'минут'], more: 'Ещё от ', like: 'Похоже на ', to: 'до ранга ' }
-    : { song: ['пісня', 'пісні', 'пісень'], play: ['прослуховування', 'прослуховування', 'прослуховувань'], rank: 'Ранг $1 із 7', h: 'год', min: 'хв', minutes: ['хвилина', 'хвилини', 'хвилин'], more: 'Ще від ', like: 'Схоже на ', to: 'до рангу ' };
+  const W = lang === 'ru' ? { song: ['песня', 'песни', 'песен'], play: ['прослушивание', 'прослушивания', 'прослушиваний'], rank: 'Ранг $1 из $2', h: 'ч', min: 'мин', minutes: ['минута', 'минуты', 'минут'], more: 'Ещё от ', like: 'Похоже на ', to: 'до ранга ' }
+    : { song: ['пісня', 'пісні', 'пісень'], play: ['прослуховування', 'прослуховування', 'прослуховувань'], rank: 'Ранг $1 із $2', h: 'год', min: 'хв', minutes: ['хвилина', 'хвилини', 'хвилин'], more: 'Ще від ', like: 'Схоже на ', to: 'до рангу ' };
   function tr(s) {
     const t = s.trim(); if (!t) return s;
     let r = dict[t];
     if (r === undefined) r = t.replace(/(\d+) songs?\b/g, (_, n) => `${n} ${form(+n, W.song)}`).replace(/(\d+) plays?\b/g, (_, n) => `${n} ${form(+n, W.play)}`).replace(/^(\d+) minutes$/, (_, n) => `${n} ${form(+n, W.minutes)}`)
-      .replace(/^Rank (\d) of 7$/, W.rank).replace(/^More from /, W.more).replace(/^More like /, W.like).replace(/([\d.]+) h\b/g, `$1 ${W.h}`).replace(/([\d.]+) min\b/g, `$1 ${W.min}`).replace(/ (?:of listening )?to (?=[A-Z])/, ' ' + W.to).replace(/ liked\b/, '').replace(/ listened$/, ' ' + dict.listened);
+      .replace(/^Rank (\d) of (\d)$/, W.rank).replace(/^More from /, W.more).replace(/^More like /, W.like).replace(/([\d.]+) h\b/g, `$1 ${W.h}`).replace(/([\d.]+) min\b/g, `$1 ${W.min}`).replace(/ (?:of listening )?to (?=[A-Z])/, ' ' + W.to).replace(/ liked\b/, '').replace(/ listened$/, ' ' + dict.listened);
     return r === t ? s : s.replace(t, () => r);
   }
   // Text that belongs to people or songs, not to the app.

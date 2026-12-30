@@ -15,7 +15,7 @@
   </a>
   &nbsp;
   <a href="#listening-ranks--badges">
-    <img src="https://img.shields.io/badge/Ranks-Spawn_→_True_Larper-6366F1?style=for-the-badge&logo=target&logoColor=white" height="40" alt="Ranks">
+    <img src="https://img.shields.io/badge/Ranks-Spawn_→_Hellwake-6366F1?style=for-the-badge&logo=target&logoColor=white" height="40" alt="Ranks">
   </a>
   &nbsp;
   <a href="https://github.com/AliHayani/soulleak">
@@ -69,7 +69,7 @@ It has no ads, and an account is optional. If you also use Soulleak on a PC, sig
 - **Soul Search**: type a mood ("late night drive", "studying", "ranked grind") and get community playlists for it.
 - **Listen Together**: open a room, share its code, and hear the same song at the same time as friends on phone or PC.
 - **Imports**: playlists from Spotify, Apple Music, Deezer, SoundCloud, YouTube, YouTube Music and Yandex Music.
-- **Last.fm scrobbling**, a **sleep timer**, **trims** that skip an intro, and **Soul Playback**, your monthly recap.
+- **Last.fm scrobbling**, a **sleep timer**, **trims** that skip an intro, and **Soul Playback**, your month and year in music with a card to share.
 - **In-app updates**: the app tells you when a new version is out and installs it.
 
 ## Audio Suite
@@ -106,13 +106,14 @@ Every second you really listen counts. Paused time and time with the volume at 0
 
 | Rank | Title | Listening time |
 |:---:|---|---|
-| 7 | **Spawn** | 0 h |
-| 6 | **Wanderer** | 0.5 h |
-| 5 | **Aux Owner** | 1.5 h |
-| 4 | **Gatekeeper** | 3.5 h |
-| 3 | **Scrobbler** | 7 h |
-| 2 | **Soul Leaker** | 24 h |
-| 1 | **True Larper** | 50 h |
+| 8 | **Spawn** | 0 h |
+| 7 | **Wanderer** | 0.5 h |
+| 6 | **Aux Owner** | 1.5 h |
+| 5 | **Gatekeeper** | 3.5 h |
+| 4 | **Scrobbler** | 7 h |
+| 3 | **Soul Leaker** | 24 h |
+| 2 | **True Larper** | 50 h |
+| 1 | **Hellwake** | 150 h |
 
 | Badge | How to unlock |
 |---|---|

@@ -161,7 +161,8 @@
       hooks.setRecap(months);
       SL.replaceTrims(next.trims);
       const p = SL.progress, r = SL.rankIndexFor(stats.total);
-      if (r > p.rank) { p.rank = r; if (r === SL.RANKS.length - 1) p.ascended = true; store.set('progress', p); }
+      if (r > p.rank) { p.rank = r; if (r >= SL.LARPER) p.ascended = true; store.set('progress', p); }
+      SL.checkHellwake();
       const me = SL.currentAccount();
       if (next.avatar && !me.avatar && /^data:image\//.test(next.avatar) && next.avatar.length < 400000) { me.avatar = next.avatar; SL.saveAccounts(); }
       const snap = M.snapshotOf({ playlists: lib.playlists, liked: lib.liked, history: lib.history, stats: next.stats, recap: hooks.importRecap(plan.vault.playback), trims: SL.trims() }, now);

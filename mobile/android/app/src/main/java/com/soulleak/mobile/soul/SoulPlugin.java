@@ -139,9 +139,21 @@ public class SoulPlugin extends Plugin {
             try {
                 call.resolve(work.run(null));
             } catch (final Exception e) {
-                call.reject(e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage(), e);
+                call.reject(e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage(),
+                        unreachable(e) ? "NETWORK" : null, e);
             }
         });
+    }
+
+    /** No answer from the service at all: no connection, or a network that blocks it. */
+    private static boolean unreachable(final Throwable from) {
+        for (Throwable t = from; t != null; t = t.getCause()) {
+            if (t instanceof java.net.UnknownHostException || t instanceof java.net.SocketException
+                    || t instanceof java.io.InterruptedIOException || t instanceof javax.net.ssl.SSLException) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static List<JSObject> tracks(final PluginCall call) throws Exception {
@@ -208,6 +220,7 @@ public class SoulPlugin extends Plugin {
         background(call, s -> {
             final JSObject r = new JSObject();
             r.put("version", Updater.version(getContext()));
+            r.put("quietUpdates", Updater.quiet());
             return r;
         });
     }
@@ -639,6 +652,59 @@ public class SoulPlugin extends Plugin {
             }
             r.put("saved", true);
             return r;
+        });
+    }
+
+    /** A cover as a data: address, for pictures the app draws itself (the web view may not read other sites' images). */
+    @PluginMethod
+    public void image(final PluginCall call) {
+        final String url = call.getString("url", "");
+        background(call, s -> {
+            if (!url.startsWith("https://")) {
+                throw new IOException("not a cover");
+            }
+            try (Response a = NpDownloader.get().client().newCall(new Request.Builder().url(url).build()).execute()) {
+                final String type = a.header("Content-Type", "");
+                if (!a.isSuccessful() || a.body() == null || !type.matches("image/(jpeg|png|webp)(;.*)?")
+                        || a.body().contentLength() > 4_000_000) {
+                    throw new IOException("no cover: " + a.code());
+                }
+                final JSObject r = new JSObject();
+                r.put("data", "data:" + type.split(";")[0] + ";base64,"
+                        + Base64.encodeToString(a.body().bytes(), Base64.NO_WRAP));
+                return r;
+            }
+        });
+    }
+
+    /** Opens Android's share menu with a picture. */
+    @PluginMethod
+    public void shareImage(final PluginCall call) {
+        final byte[] png = Base64.decode(call.getString("data", ""), Base64.DEFAULT);
+        background(call, s -> {
+            final File dir = new File(getContext().getCacheDir(), "shared");
+            dir.mkdirs();
+            final File f = new File(dir, "soul-playback.png");
+            try (OutputStream out = new java.io.FileOutputStream(f)) {
+                out.write(png);
+            }
+            final Uri uri = androidx.core.content.FileProvider.getUriForFile(getContext(),
+                    getContext().getPackageName() + ".fileprovider", f);
+            final Intent send = new Intent(Intent.ACTION_SEND).setType("image/png")
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            send.putExtra(Intent.EXTRA_STREAM, uri);
+            send.setClipData(android.content.ClipData.newRawUri("", uri)); // lets the menu show a preview
+            getActivity().startActivity(Intent.createChooser(send, null));
+            return new JSObject();
+        });
+    }
+
+    @PluginMethod
+    public void duck(final PluginCall call) {
+        final double seconds = call.getDouble("seconds", 3.5d);
+        withService(call, s -> {
+            s.duck(seconds);
+            return null;
         });
     }
 

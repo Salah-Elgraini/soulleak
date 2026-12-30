@@ -103,13 +103,13 @@
     if (!/^\d{4}$/.test(key)) return recap[key] || emptyMonth();
     const out = emptyMonth();
     Object.keys(recap).filter((m) => m.startsWith(key)).forEach((m) => {
-      out.totalSeconds += recap[m].totalSeconds;
+      out.totalSeconds += recap[m].totalSeconds; if (recap[m].seeded) out.seeded = true;
       ['tracks', 'artists'].forEach((k) => Object.entries(recap[m][k]).forEach(([id, x]) => { const c = out[k][id]; if (c) { c.plays += x.plays; c.sec += x.sec; } else out[k][id] = Object.assign({}, x); }));
     });
     return out;
   }
-  const byPlays = (a, b) => b.plays - a.plays || b.sec - a.sec;
-  const topOf = (o) => Object.values(o).filter((x) => x.plays > 0).sort(byPlays).slice(0, 10);
+  const byTime = (a, b) => b.sec - a.sec || b.plays - a.plays; // listening time decides, as on desktop since 1.1.30
+  const topOf = (o) => Object.values(o).filter((x) => x.plays > 0).sort(byTime).slice(0, 10);
   const span = (s) => { s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return h ? `${h} h ${String(m).padStart(2, '0')} min` : m ? `${m} min` : `${s} s`; };
   const plays = (n) => `${n} ${n === 1 ? 'play' : 'plays'}`;
   hooks.homeCard = () => {
@@ -123,18 +123,22 @@
     const months = Array.from(new Set([now].concat(Object.keys(recap)))).sort().reverse();
     const keys = months.concat(Array.from(new Set(months.map((m) => m.slice(0, 4)))));
     const b = bucket(d.key), tr = topOf(b.tracks), ar = topOf(b.artists);
-    ar.forEach((a) => { const best = Object.values(b.tracks).filter((t) => t.plays > 0 && firstArtist(t.artist).toLowerCase() === a.name.toLowerCase()).sort(byPlays)[0]; if (best) a.thumb = best.thumb; });
+    ar.forEach((a) => { const best = Object.values(b.tracks).filter((t) => t.plays > 0 && firstArtist(t.artist).toLowerCase() === a.name.toLowerCase()).sort(byTime)[0]; if (best) a.thumb = best.thumb; });
     const played = Object.values(b.tracks).filter((t) => t.plays > 0), total = played.reduce((n, t) => n + t.plays, 0);
-    const year = /^\d{4}$/.test(d.key);
+    const year = /^\d{4}$/.test(d.key), Y = window.SoulYear;
+    const y = year ? { year: d.key, totalSeconds: b.totalSeconds, seeded: b.seeded, monthSeconds: Array.from({ length: 12 }, (_, i) => (recap[`${d.key}-${String(i + 1).padStart(2, '0')}`] || {}).totalSeconds || 0) } : null;
+    const peak = y ? Y.peak(y) : -1, mkey = (i) => `${d.key}-${String(i + 1).padStart(2, '0')}`;
     v.innerHTML = `<div class="chips" style="margin-top:4px">${keys.map((k) => `<button class="chip${k === d.key ? ' active' : ''}" data-k="${k}">${esc(monthName(k, k.slice(0, 4) !== now.slice(0, 4)))}</button>`).join('')}</div>
       <div class="recap-head"><div class="kicker">Soul Playback</div><div class="h1">${esc(monthName(d.key))}</div>
         <div class="recap-big">${esc(span(b.totalSeconds))}</div>
         <div class="sub">${tr.length ? `${plays(total)} · ${songs(played.length)}` : 'A song counts once you’ve listened to it for 30 seconds.'}</div>
-        ${tr.length ? `<div class="btn-row" style="margin-top:16px"><button class="btn primary" id="rc-play">${icon('play')} Play top ${tr.length}</button><button class="btn" id="rc-save">${icon('plus')} Save as playlist</button></div>` : ''}</div>
+        ${tr.length ? `<div class="btn-row" style="margin-top:16px"><button class="btn primary" id="rc-play">${icon('play')} Play top ${tr.length}</button><button class="btn" id="rc-save">${icon('plus')} Save as playlist</button>${y ? `<button class="btn" id="rc-share">${icon('share')} Share card</button>` : ''}</div>` : ''}
+        ${y && peak >= 0 ? `<dl class="recap-facts">${[['Peak month', `${monthName(mkey(peak))}, ${span(y.monthSeconds[peak])}`], ['Songs', played.length], ['Artists', Object.values(b.artists).filter((a) => a.plays > 0).length]].concat(tr[0] ? [['Longest on one song', span(tr[0].sec)]] : []).map(([k, x]) => `<div><dt>${k}</dt><dd>${esc(x)}</dd></div>`).join('')}</dl>` : ''}</div>
       ${tr.length ? `<div class="recap-feats"><button class="recap-feat" id="rc-song">${img(tr[0].thumb, 'art', 400)}<div class="kicker">${year ? 'Song of the year' : 'Song of the month'}</div><div class="t">${esc(tr[0].title)}</div><div class="a">${esc(tr[0].artist)}</div></button>
         ${ar[0] ? `<button class="recap-feat round" data-artist="${esc(ar[0].name)}">${img(ar[0].thumb, 'art', 400)}<div class="kicker">${year ? 'Artist of the year' : 'Artist of the month'}</div><div class="t">${esc(ar[0].name)}</div><div class="a">${plays(ar[0].plays)}</div></button>` : ''}</div>
       <div class="h2">Top songs</div>${SL.trackRows(tr, 'recap', { from: 'Soul Playback', numbered: true })}
       <div class="h2">Top artists</div>${ar.map((a, i) => `<button class="lib-row" data-artist="${esc(a.name)}"><span class="num">${i + 1}</span>${img(a.thumb, 'art round', 160)}<div class="row" style="padding:0;min-height:0"><div class="meta"><div class="t">${esc(a.name)}</div><div class="a">${plays(a.plays)} · ${esc(span(a.sec))}</div></div></div></button>`).join('')}` : ''}
+      ${y && peak >= 0 ? `<div class="h2">Month by month</div><div class="recap-bars">${y.monthSeconds.map((x, i) => `<button class="${i === peak ? 'peak' : ''}" ${x ? `data-k="${mkey(i)}"` : 'disabled'} aria-label="${esc(monthName(mkey(i)))}: ${esc(span(x))}"><span><i style="height:${x ? Math.max(4, x / y.monthSeconds[peak] * 100).toFixed(1) : 0}%"></i></span>${esc(monthName(mkey(i)).slice(0, 3))}</button>`).join('')}</div>` : ''}
       ${b.seeded ? '<div class="note-line">Some of this came from your PC, where plays from before Soul Playback were estimated.</div>' : ''}`;
     $$('#view-detail .rows[data-list=recap] .row').forEach((r, i) => { $('.a', r).textContent = `${tr[i].artist} · ${plays(tr[i].plays)} · ${span(tr[i].sec)}`; });
     $$('[data-k]', v).forEach((c) => c.addEventListener('click', () => { d.key = c.dataset.k; SL.showDetail(); }));
@@ -143,6 +147,7 @@
     if (!tr.length) return;
     $('#rc-play').addEventListener('click', () => SL.playList(list, 0, 'Soul Playback'));
     $('#rc-song').addEventListener('click', () => SL.playList(list, 0, 'Soul Playback'));
+    if (y) $('#rc-share').addEventListener('click', (e) => shareYear(e.currentTarget, y, tr, ar));
     $('#rc-save').addEventListener('click', () => {
       const name = `Soul Playback · ${monthName(d.key, true)}`;
       const old = lib.playlists.find((p) => p.name === name);
@@ -150,6 +155,29 @@
       saveLib('playlists'); toast(`${old ? 'Updated' : 'Saved'} “${esc(name)}”`);
     });
   };
+  // The year as a picture for stories. Covers come through the app, because the web view can't read them for a drawing.
+  async function shareYear(btn, y, tr, ar) {
+    btn.disabled = true;
+    try {
+      const row = async (x) => {
+        let artwork = x.thumb || '';
+        if (NATIVE && /^https:/.test(artwork)) artwork = await Soul.image({ url: artwork }).then((r) => r.data, () => '');
+        return { title: x.title, artist: x.artist, name: x.name, artwork, secondsListened: x.sec };
+      };
+      const [songs5, artists3] = await Promise.all([Promise.all(tr.slice(0, 5).map(row)), Promise.all(ar.slice(0, 3).map(row))]);
+      const blob = await window.SoulYear.card(y, songs5, artists3), bytes = new Uint8Array(await blob.arrayBuffer());
+      if (NATIVE) await Soul.shareImage({ data: toBase64(bytes) }); else await saveFile(`soul-playback-${y.year}.png`, 'image/png', bytes);
+    } catch (e) { toast('Couldn’t make the share card. Please try again.'); } finally { btn.disabled = false; }
+  }
+  // Both rank ceremonies get what they need from here (js/hellwake-rite.js).
+  window.SoulleakHellwakeRite.attach({
+    account: () => SL.activeAccount, volume: () => 1, busy: SL.ceremonyBusy, toast: (m) => toast(esc(m)),
+    duck: (seconds) => { Soul.duck({ seconds }).catch(() => {}); },
+    playbackYear: () => { const y = String(new Date().getFullYear()); return bucket(y).totalSeconds > 0 ? y : ''; },
+    openPlayback: () => { if (hooks.closeFull) hooks.closeFull(); $('#player').classList.contains('open') && SL.goBack(); SL.pushDetail({ type: 'recap', title: 'Soul Playback', key: String(new Date().getFullYear()) }); }
+  });
+  setTimeout(SL.checkHellwake, 5000);
+
   hooks.importRecap = (rows) => {
     const out = {};
     (Array.isArray(rows) ? rows : []).forEach((r) => {

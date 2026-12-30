@@ -208,10 +208,12 @@ public final class Extractor {
             return pageResult(Collections.<InfoItem>emptyList(), null);
         }
         final InfoItemsPage<? extends InfoItem> page;
-        if (c.search != null) {
-            page = SearchInfo.getMoreItems(c.service, c.search, c.page);
-        } else {
-            page = PlaylistInfo.getMoreItems(c.service, c.playlistUrl, c.page);
+        try {
+            page = c.search != null ? SearchInfo.getMoreItems(c.service, c.search, c.page)
+                    : PlaylistInfo.getMoreItems(c.service, c.playlistUrl, c.page);
+        } catch (final Exception e) {
+            PAGES.put(token, c); // so it can be tried again
+            throw e;
         }
         Continuation next = null;
         if (page.hasNextPage()) {

@@ -1,4 +1,4 @@
-// Tells you when a newer Soulleak for Android is out, downloads it and opens Android's installer.
+// Tells you when a newer Soulleak for Android is out, downloads it and installs it.
 // Versions come from the GitHub releases of this repo tagged android-v1.2.3, each with one .apk attached.
 (function () {
   'use strict';
@@ -7,7 +7,7 @@
   const HOURS = 3600000, FILES = `https://github.com/${REPO}/releases/download/`;
   const st = Object.assign({ checked: 0, later: 0, laterFor: '' }, raw.get('sl_update', {}));
   const save = () => raw.set('sl_update', st);
-  let mine = '', busy = false, checking = false;
+  let mine = '', quiet = false, busy = false, checking = false;
 
   const parts = (v) => (String(v).match(/^(\d+)\.(\d+)\.(\d+)$/) || []).slice(1).map(Number);
   function newer(a, b) {
@@ -37,10 +37,11 @@
     return out.slice(0, 8);
   }
 
+  const info = async () => { const i = await Soul.appInfo(); mine = i.version || ''; quiet = !!i.quietUpdates; };
   async function check(asked) {
     if (checking || busy) return; checking = true;
     try {
-      if (!mine) mine = (await Soul.appInfo()).version || '';
+      if (!mine) await info();
       if (!asked && Date.now() - st.checked < 6 * HOURS) return;
       const r = await fetch(`https://api.github.com/repos/${REPO}/releases?per_page=30`, { headers: { Accept: 'application/vnd.github+json' } });
       if (!r.ok) throw new Error(r.status === 403 || r.status === 429 ? 'GitHub is busy. Try again later.' : `GitHub returned ${r.status}`);
@@ -69,12 +70,12 @@
     const el = (id) => $('#' + id), say = (t) => { const s = el('up-say'); if (s) s.textContent = t; }, go = el('up-go');
     if (go) { go.disabled = true; go.textContent = 'Downloading…'; }
     if (el('up-bar')) el('up-bar').classList.remove('hidden');
-    say('You can keep listening while it downloads.');
+    say(quiet ? 'You can keep listening while it downloads. Then Soulleak closes to update: open it again after a few seconds.' : 'You can keep listening while it downloads.');
     let label = 'Update';
     try {
       const r = await Soul.installUpdate({ url: u.url, sha256: u.sha256 });
       if (r.needsPermission) { label = 'Install'; say('Android asks once: turn on “Allow from this source” for Soulleak, come back here, then tap Install.'); }
-      else { label = 'Install'; say('Android’s installer is open. Tap Update there. The music stops for a moment.'); }
+      else { label = 'Install'; say(quiet ? 'Installing. Soulleak closes by itself: open it again after a few seconds. If Android asks, tap Update.' : 'Android’s installer is open. Tap Update there. The music stops for a moment.'); }
     } catch (e) { say((e && e.message) || 'The download failed. Try again.'); } finally {
       busy = false; const b = el('up-go'); if (b) { b.disabled = false; b.textContent = label; }
     }
@@ -91,7 +92,7 @@
   hooks.checkUpdate = () => check(true);
   hooks.appVersion = () => mine;
   window.addEventListener('load', () => {
-    Soul.appInfo().then((i) => { mine = i.version || ''; const d = $('#up-version'); if (d) d.textContent = 'You have ' + mine; welcome(); }).catch(() => {});
+    info().then(() => { const d = $('#up-version'); if (d) d.textContent = 'You have ' + mine; welcome(); }).catch(() => {});
     setTimeout(() => check(false), 6000);
     setInterval(() => { if (!document.hidden) check(false); }, 5 * 60000);
   });

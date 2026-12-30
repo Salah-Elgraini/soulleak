@@ -731,6 +731,35 @@ public class PlaybackService extends MediaSessionService {
         }
     }
 
+    private Runnable ducking;
+
+    /** Turns the music down to a quarter for a moment (a rank ceremony has its own sound), then back up. */
+    public void duck(final double seconds) {
+        if (ducking != null) {
+            main.removeCallbacks(ducking);
+        }
+        final long from = SystemClock.elapsedRealtime();
+        final double hold = Math.max(0, Math.min(15, seconds)) * 1000;
+        ducking = new Runnable() {
+            @Override
+            public void run() {
+                if (exo == null || quitting || fadeStartedAt >= 0) {
+                    ducking = null; // a crossfade or the goodbye sets the volume itself
+                    return;
+                }
+                final double t = SystemClock.elapsedRealtime() - from;
+                final double down = t < 250 ? t / 250 : t < 250 + hold ? 1 : 1 - (t - 250 - hold) / 1800;
+                exo.setVolume((float) (1 - 0.75 * Math.max(0, down)));
+                if (down > 0 || t < 250) {
+                    main.postDelayed(this, 40);
+                } else {
+                    ducking = null;
+                }
+            }
+        };
+        main.post(ducking);
+    }
+
     /** The desktop app's goodbye: speed and pitch sink while the volume fades, then everything stops. */
     public void windDown(final Runnable done) {
         endCrossfade();

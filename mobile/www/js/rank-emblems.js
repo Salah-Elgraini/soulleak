@@ -141,6 +141,7 @@
   const LOCK = '<svg class="em-l em-lock" viewBox="0 0 64 64"><circle cx="32" cy="35" r="11" fill="#0b0a10" opacity="0.85"/><path d="M28 34v-3a4 4 0 0 1 8 0v3" fill="none" stroke="#8c86a0" stroke-width="2.4"/><rect x="25.5" y="33.5" width="13" height="9.5" rx="2" fill="#8c86a0"/></svg>';
 
   function emblem(id, locked) {
+    if (id === 'hellwake') return window.SoulleakHellwake.badge({ locked });
     const draw = DRAW[id] || DRAW.spawn;
     const u = `${PREFIX}${++seq}`;
     // True Larper keeps its full colors even when locked; its row dims it and shows the lock.

@@ -1,12 +1,17 @@
 package com.soulleak.mobile.soul;
 
+import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
+import android.content.pm.PackageInstaller;
 import android.content.pm.PackageManager;
 import android.net.Uri;
+import android.os.Build;
 import android.provider.Settings;
+import android.util.Log;
 
+import androidx.annotation.RequiresApi;
 import androidx.core.content.FileProvider;
 
 import java.io.File;
@@ -21,7 +26,7 @@ import okhttp3.Request;
 import okhttp3.Response;
 
 /**
- * Downloads a new version of the app and hands it to Android's installer. Only a file from this repo's GitHub
+ * Downloads a new version of the app and has Android install it. Only a file from this repo's GitHub
  * releases with the expected SHA-256 is used, and Android itself refuses an update signed with another key.
  */
 final class Updater {
@@ -132,10 +137,75 @@ final class Updater {
                     Uri.parse("package:" + c.getPackageName())).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             return false;
         }
+        if (quiet() && !quietTried) {
+            quietTried = true; // if nothing comes of it, the next tap opens the installer instead
+            try {
+                installQuietly(c, apk);
+                return true;
+            } catch (final Exception e) {
+                Log.w("SoulUpdate", "no quiet update: " + e.getMessage());
+            }
+        }
+        open(c, apk);
+        return true;
+    }
+
+    private static boolean quietTried;
+
+    /** From Android 12, an app may update itself without the installer's questions. Android can still ask. */
+    static boolean quiet() {
+        return Build.VERSION.SDK_INT >= 31;
+    }
+
+    @RequiresApi(31)
+    private static void installQuietly(final Context c, final File apk) throws IOException {
+        final PackageInstaller installer = c.getPackageManager().getPackageInstaller();
+        final PackageInstaller.SessionParams p =
+                new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+        p.setAppPackageName(c.getPackageName());
+        p.setSize(apk.length());
+        p.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
+        final int id = installer.createSession(p);
+        try (PackageInstaller.Session session = installer.openSession(id)) {
+            try (InputStream in = new FileInputStream(apk);
+                 OutputStream out = session.openWrite("soulleak.apk", 0, apk.length())) {
+                final byte[] buf = new byte[64 * 1024];
+                int n;
+                while ((n = in.read(buf)) > 0) {
+                    out.write(buf, 0, n);
+                }
+                session.fsync(out);
+            }
+            // Android adds the result to this intent, so it has to be mutable. It can only reach our own receiver.
+            session.commit(PendingIntent.getBroadcast(c, id, new Intent(c, UpdateReceiver.class),
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE).getIntentSender());
+        } catch (final IOException | RuntimeException e) {
+            try {
+                installer.abandonSession(id);
+            } catch (final RuntimeException gone) {
+                // already closed
+            }
+            throw e;
+        }
+    }
+
+    /** Android's own installer, for the update that was just downloaded and checked. */
+    static void openInstaller(final Context c) {
+        final File[] files = folder(c).listFiles();
+        if (files != null) {
+            for (final File f : files) {
+                if (f.getName().endsWith(".apk")) {
+                    open(c, f);
+                    return;
+                }
+            }
+        }
+    }
+
+    private static void open(final Context c, final File apk) {
         final Uri uri = FileProvider.getUriForFile(c, c.getPackageName() + ".fileprovider", apk);
         c.startActivity(new Intent(Intent.ACTION_VIEW)
                 .setDataAndType(uri, "application/vnd.android.package-archive")
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION));
-        return true;
     }
 }

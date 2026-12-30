@@ -9,6 +9,7 @@
   <title>Soulleak</title>
   <link rel="stylesheet" href="css/fonts.css">
   <link rel="stylesheet" href="css/app.css">
+  <link rel="stylesheet" href="css/hellwake.css">
 </head>
 <body>
   <div id="app">
@@ -112,6 +113,14 @@
       <div class="ob-lt-body" id="ob-lt-body"></div>
     </div>
 
+    <!-- New Year (js/new-year.js) -->
+    <div class="sl-ny-pill" id="new-year-pill" hidden>
+          <span class="sl-ny-snow" aria-hidden="true"><i style="left:4%;top:2px;width:3px;height:3px;animation-duration:5.2s;animation-delay:-1.1s;--drift:5px"></i><i style="left:13%;top:26px;width:2px;height:2px;animation-duration:6.4s;animation-delay:-4.0s;--drift:-4px"></i><i style="left:22%;top:12px;width:4px;height:4px;animation-duration:4.8s;animation-delay:-2.6s;--drift:6px"></i><i style="left:33%;top:34px;width:2px;height:2px;animation-duration:6.9s;animation-delay:-0.6s;--drift:5px"></i><i style="left:42%;top:5px;width:3px;height:3px;animation-duration:5.6s;animation-delay:-3.7s;--drift:-5px"></i><i style="left:52%;top:24px;width:2px;height:2px;animation-duration:6.1s;animation-delay:-5.2s;--drift:4px"></i><i style="left:61%;top:2px;width:3px;height:3px;animation-duration:5.0s;animation-delay:-1.9s;--drift:-6px"></i><i style="left:70%;top:48px;width:2px;height:2px;animation-duration:6.6s;animation-delay:-2.9s;--drift:5px"></i><i style="left:79%;top:4px;width:4px;height:4px;animation-duration:5.4s;animation-delay:-4.5s;--drift:-4px"></i><i style="left:88%;top:50px;width:2px;height:2px;animation-duration:6.2s;animation-delay:-0.3s;--drift:4px"></i><i style="left:96%;top:0px;width:3px;height:3px;animation-duration:4.9s;animation-delay:-3.2s;--drift:-5px"></i></span>
+          <svg class="sl-ny-hat" viewBox="0 0 40 34" aria-hidden="true"><path d="M6 25C8 12 16 3 25 5c7 1.5 10 6 11 12-4-3-6-3-7-1 1 3 2 6 2 9Z" fill="#7c3aed"/><path d="M25 5c7 1.5 10 6 11 12-4-3-6-3-7-1-1-5-2-8-4-11Z" fill="#5b21b6"/><circle cx="35.5" cy="18.5" r="4" fill="#f4f1ff" stroke="#d6c8ff"/><rect x="3" y="23" width="31" height="8.5" rx="4.25" fill="#f4f1ff" stroke="#d6c8ff"/><path d="M7 29.5h23" stroke="#d6c8ff" stroke-width="1.5" stroke-linecap="round"/></svg>
+          <span class="sl-ny-label"></span>
+          <span class="sl-ny-clock"><i class="sl-ny-ring" id="new-year-ring" aria-hidden="true"></i><span id="new-year-time" role="timer" aria-live="off"></span></span>
+        </div>
+        <span class="sl-ny-live" id="new-year-live" aria-live="polite"></span>
     <div class="scrim" id="scrim"></div>
     <div class="sheet" id="sheet" role="dialog" aria-modal="true">
       <div class="sheet-grip"></div>
@@ -120,11 +129,26 @@
 
     <div class="toast" id="toast"></div>
     <div class="ascend hidden" id="ascend"></div>
+    <dialog class="sl-ny" id="new-year" aria-modal="true" aria-labelledby="new-year-title" aria-describedby="new-year-text">
+    <canvas aria-hidden="true"></canvas>
+    <div class="sl-ny-card" tabindex="-1" autofocus>
+      <span class="sl-ny-rim" aria-hidden="true"></span>
+      <button type="button" class="sl-ny-close" aria-label="Close"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+      <div class="sl-ny-eyebrow">SOULLEAK · NEW YEAR</div>
+      <h2 id="new-year-title">Happy New Year</h2>
+      <p id="new-year-text">Thanks for spending this year’s late nights with Soulleak. Go put a good song on.</p>
+      <button type="button" class="sl-ny-btn">Thanks</button>
+      <div class="sl-ny-rank" id="new-year-rank" hidden><span id="new-year-emblem" aria-hidden="true"></span><span>Your rank: <span id="new-year-rank-name"></span></span></div>
+    </div>
+  </dialog>
   </div>
 
   <!-- Capacitor's JS runtime (registerPlugin etc.). No bundler here, so it is loaded directly. -->
   <script src="js/capacitor.js"></script>
+  <script src="js/hellwake.js"></script>
+  <script src="js/hellwake-rite.js"></script>
   <script src="js/rank-emblems.js"></script>
+  <script src="js/soul-year.js"></script>
   <script src="js/icons.js"></script>
   <script src="js/mock.js"></script>
   <script src="js/app.js"></script>
@@ -138,6 +162,7 @@
   <script src="js/connections.js"></script>
   <script src="js/select.js"></script>
   <script src="js/update.js"></script>
+  <script src="js/new-year.js"></script>
   <script src="js/i18n.js"></script>
 </body>
 </html>

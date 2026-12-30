@@ -54,7 +54,7 @@
   function toast(html, cls) {
     const el = $('#toast');
     el.className = 'toast' + (cls ? ' ' + cls : '');
-    el.innerHTML = html;
+    el.innerHTML = String(html).replace(/[\u200E\u200F\u202A-\u202E\u2066-\u2069]/g, ''); // these flip the rest of the sentence backwards
     requestAnimationFrame(() => el.classList.add('show'));
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => el.classList.remove('show'), cls === 'rank' ? 4200 : 2200);
@@ -156,8 +156,10 @@
     { id: 'gatekeeper', title: 'Gatekeeper', at: 210, accent: '#3ee6c1' },
     { id: 'scrobbler', title: 'Scrobbler', at: 420, accent: '#8fb0ff' },
     { id: 'soul-leaker', title: 'Soul Leaker', at: 1440, accent: '#c084fc' },
-    { id: 'true-larper', title: 'True Larper', at: 3000, accent: '#f472b6' }
+    { id: 'true-larper', title: 'True Larper', at: 3000, accent: '#f472b6' },
+    { id: 'hellwake', title: 'Hellwake', at: 9000, accent: '#ff7a66' }
   ];
+  const LARPER = RANKS.findIndex((r) => r.id === 'true-larper');
   const rankNo = (i) => RANKS.length - i;
   const BADGES = [
     { id: 'parasocial', name: 'Parasocial', need: '10 h on one artist', goal: 10 * 3600, best: () => top(stats.artists), icon: '<path d="M5 5h14v6a7 7 0 0 1-14 0z"/><path d="M9 10h.01M15 10h.01"/><path d="M9.5 14a3.5 3.5 0 0 0 5 0"/>' },
@@ -193,14 +195,18 @@
       if (keys.length > 1500) keys.sort((a, b) => stats[k][a] - stats[k][b]).slice(0, keys.length - 1200).forEach((x) => delete stats[k][x]);
     });
   }
+  // Something is on screen that a ceremony shouldn't cover: a sheet, a multi-select, typing, the floating player.
+  const ceremonyBusy = () => sheetOpen() || !$('#ascend').classList.contains('hidden') || !!(hooks.selecting && hooks.selecting()) || window.innerWidth < 260 || window.innerHeight < 320 || /^(INPUT|TEXTAREA)$/.test((document.activeElement || {}).tagName);
+  const checkHellwake = () => window.SoulleakHellwakeRite.check(RANKS[rankIndex()].id === 'hellwake');
   function checkUnlocks() {
     const r = rankIndex();
+    checkHellwake();
     if (r > progressFlags.rank) {
       progressFlags.rank = r;
       store.set('progress', progressFlags);
       renderRankChip();
-      if (RANKS[r].id === 'true-larper' && !progressFlags.ascended) ascend();
-      else toast(`<span class="em">${emblem(RANKS[r].id)}</span><div><b>Rank up: ${esc(RANKS[r].title)}</b><div class="sub">Rank ${rankNo(r)} of 7</div></div>`, 'rank');
+      if (r === LARPER && !progressFlags.ascended) ascend();
+      else if (RANKS[r].id !== 'hellwake') toast(`<span class="em">${emblem(RANKS[r].id)}</span><div><b>Rank up: ${esc(RANKS[r].title)}</b><div class="sub">Rank ${rankNo(r)} of ${RANKS.length}</div></div>`, 'rank');
     }
     BADGES.forEach((b) => {
       const best = b.best();
@@ -211,11 +217,11 @@
       }
     });
   }
-  function ascend() {
-    progressFlags.ascended = true;
+  function ascend(again) {
+    if (!again) progressFlags.ascended = true;
     store.set('progress', progressFlags);
     const el = $('#ascend');
-    el.innerHTML = `<span class="em">${emblem('true-larper')}</span><h2>True Larper</h2><p>Congratulations on reaching the pinnacle. Keep larping — music is what feeds our Soul.</p><button class="btn primary" id="ascend-ok">Continue</button>`;
+    el.innerHTML = `<span class="em">${emblem('true-larper')}</span><h2>True Larper</h2><p>Congratulations on reaching 50 hours. Keep larping — music is what feeds our Soul.</p><button class="btn primary" id="ascend-ok">Continue</button>`;
     el.classList.remove('hidden');
     $('#ascend-ok').onclick = () => el.classList.add('hidden');
     renderRankChip();
@@ -480,6 +486,8 @@
     updateTopbar();
   }
   function goBack() {
+    if (window.SoulleakHellwakeRite.back() || (hooks.closeNewYear && hooks.closeNewYear())) return true;
+    if (!$('#ascend').classList.contains('hidden')) { $('#ascend').classList.add('hidden'); return true; }
     if (sheetOpen()) { closeSheet(); return true; }
     if (hooks.stopSelect && hooks.stopSelect()) return true;
     if ((hooks.closeFull && hooks.closeFull()) || (hooks.closeTogether && hooks.closeTogether())) return true;
@@ -543,7 +551,7 @@
       <button class="rank-card" id="home-rank" style="width:100%;text-align:left">
         <span class="em">${emblem(rp.cur.id)}</span>
         <div class="grow">
-          <div class="kicker" style="color:${rp.cur.accent}">Rank ${rankNo(rp.i)} of 7</div>
+          <div class="kicker" style="color:${rp.cur.accent}">Rank ${rankNo(rp.i)} of ${RANKS.length}</div>
           <div class="rank-name">${esc(rp.cur.title)}</div>
           <div class="bar"><span style="width:${rp.pct}%"></span></div>
           <div class="rank-meta">${rp.nxt ? `${hours(rp.left)} to ${esc(rp.nxt.title)}` : 'You reached the top. Keep larping.'}</div>
@@ -556,6 +564,7 @@
       ${lib.albums.length ? `<div class="h2">Saved albums & playlists</div><div class="rail">${cards(lib.albums, { key: 'albums' })}</div>` : ''}
       <div class="h2">${esc(quickPickTitle())}</div>
       <div id="quick">${quickPicks ? trackRows(quickPicks.slice(0, 12), 'quick', { from: quickPickTitle() }) : '<div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>'}</div>`;
+    if (hooks.homeTop) hooks.homeTop(v);
     cardSets.recent = (i) => playList(recent, i, 'Recently played');
     cardSets.albums = (i) => openRemote(lib.albums[i]);
     $('#mood-form').addEventListener('submit', (e) => { e.preventDefault(); const q = $('#mood-input').value.trim(); if (q) openMood(q); });
@@ -587,7 +596,7 @@
   function openRemote(it) { if (it) pushDetail({ type: 'remote', url: it.url, title: it.title, item: it }); }
 
   // ================================================================ search
-  const S = { q: '', source: settings.source || 'ytmusic', results: null, next: null, loading: false, cache: {} };
+  const S = { q: '', source: settings.source || 'ytmusic', results: null, next: null, loading: false, failed: null, token: 0, cache: {} };
   // Four search engines, and what each one can look for. The last choice is remembered.
   const ENGINES = [
     { id: 'ytmusic', name: 'YouTube Music', icon: 'note', color: '#ff0033', kinds: [['ytmusic', 'Songs'], ['ytalbums', 'Albums'], ['ytplaylists', 'Playlists']] },
@@ -601,7 +610,7 @@
   const logo = (e) => `<span class="eng-logo" style="background:${e.color}">${icon(e.icon)}</span>`;
   function setSource(src) {
     S.source = src; settings.source = src; saveSettings();
-    S.results = null; S.next = null;
+    S.results = null; S.next = null; S.failed = null;
     paintSources();
   }
   function paintSources() {
@@ -635,7 +644,7 @@
       input.value = S.q;
       input.addEventListener('input', () => { $('#search-clear').classList.toggle('hidden', !input.value); suggest(input.value); });
       $('#search-form').addEventListener('submit', (e) => { e.preventDefault(); input.blur(); runSearch(input.value); });
-      $('#search-clear').addEventListener('click', () => { input.value = ''; S.q = ''; S.results = null; $('#search-clear').classList.add('hidden'); renderSearchBody(); input.focus(); });
+      $('#search-clear').addEventListener('click', () => { input.value = ''; S.q = ''; S.results = null; S.failed = null; S.loading = false; S.token += 1; $('#search-clear').classList.add('hidden'); renderSearchBody(); input.focus(); });
       const pick = (src) => { if (src === S.source) return; setSource(src); if (S.q) runSearch(S.q); else renderSearchBody(); };
       $$('[data-eng]', v).forEach((b) => b.addEventListener('click', () => { const e = ENGINES.find((x) => x.id === b.dataset.eng); if (e !== engineOf(S.source)) pick(e.kinds[0][0]); }));
       $('#search-sources').addEventListener('click', (e) => { const b = e.target.closest('[data-src]'); if (b) pick(b.dataset.src); });
@@ -656,8 +665,13 @@
       return;
     } else if (S.loading && !S.results) {
       body.innerHTML = '<div class="skeleton"></div>'.repeat(7);
+    } else if (S.failed) {
+      const name = engineOf(S.source).name;
+      body.innerHTML = `<div class="empty">${icon('search')}<b>${S.failed.net ? 'Couldn’t reach ' + name : 'Search failed'}</b>${S.failed.net ? 'Your network may be blocking it. Check your connection, then try again.' : esc(S.failed.say)}<div class="btn-row" style="justify-content:center;margin-top:16px"><button class="btn primary" id="search-again">Try again</button></div></div>`;
+      $('#search-again').addEventListener('click', () => runSearch(S.q));
+      return;
     } else if (S.results) {
-      if (!S.results.length) body.innerHTML = `<div class="empty">${icon('search')}<b>Nothing found</b>Try other words, another search engine, or check your internet connection.</div>`;
+      if (!S.results.length) body.innerHTML = `<div class="empty">${icon('search')}<b>Nothing found</b>Try other words or another search engine.</div>`;
       else if (isListSource(S.source)) {
         body.innerHTML = `<div class="grid">${cards(S.results, { key: 'search', sub: (it) => [it.artist, it.count ? it.count + ' songs' : ''].filter(Boolean).join(' · ') })}</div><div id="search-more"></div>`;
         cardSets.search = (i) => openRemote(S.results[i]);
@@ -683,10 +697,13 @@
       renderSearchBody(items.length ? items : [q]);
     }
   }, 220);
+  // The service gave no answer: no connection, or a network that blocks it.
+  const noAnswer = (e) => !navigator.onLine || !!e && (e.code === 'NETWORK' || /failed to fetch|networkerror/i.test(e.message || ''));
   async function runSearch(q) {
     q = (q || '').trim();
     if (!q) return;
-    S.q = q;
+    S.q = q; S.failed = null;
+    const token = ++S.token;
     lib.searches = [q].concat(lib.searches.filter((x) => x.toLowerCase() !== q.toLowerCase())).slice(0, 12);
     saveLib('searches');
     const key = S.source + '|' + q.toLowerCase();
@@ -696,9 +713,10 @@
     renderSearchBody();
     const src = S.source;
     const r = await (src === 'spotify' ? spotifySearch(q, 0) : src === 'spplaylists' ? spotifyPlaylists(q, true).then((items) => ({ items })) : Soul.search({ query: q, source: src }))
-      .catch((e) => { toast('Search failed: ' + esc(e && e.message || 'network error')); return null; });
-    if (S.q !== q || S.source !== src) return; // another search has started since
+      .catch((e) => ({ failed: { net: noAnswer(e), say: e && e.message || 'Something went wrong.' } }));
+    if (S.token !== token || S.q !== q || S.source !== src) return; // another search has started since
     S.loading = false;
+    if (r && r.failed) { S.failed = r.failed; renderSearchBody(); return; } // not remembered, so trying again really tries
     S.results = (r && r.items || []).filter((x) => isListSource(S.source) ? x.type === 'playlist' : x.type === 'track');
     S.next = r && r.next;
     S.cache[key] = { items: S.results, next: S.next };
@@ -713,15 +731,24 @@
       if (!entries[0].isIntersecting || S.loading || !S.next) return;
       S.loading = true;
       el.innerHTML = '<div class="loader"><div class="spin"></div></div>';
-      const q = S.q, src = S.source;
-      const r = await (String(S.next).startsWith('sp:') ? spotifySearch(q, Number(String(S.next).slice(3))) : Soul.more({ token: S.next })).catch(() => null);
-      if (S.q !== q || S.source !== src || !el.isConnected) return; // another search has started since: leave it alone
+      const q = S.q, src = S.source, token = S.token;
+      const r = await (String(S.next).startsWith('sp:') ? spotifySearch(q, Number(String(S.next).slice(3))) : Soul.more({ token: S.next })).catch(() => ({ failed: true }));
+      if (S.token !== token) return; // another search has started since: leave it alone
       S.loading = false;
+      if (S.q !== q || S.source !== src || !S.results) return;
+      if (r && r.failed) {
+        moreObserver.disconnect();
+        const box = $('#search-more'); if (!box) return;
+        box.innerHTML = '<div class="loader"><button class="btn" id="more-again">Couldn’t load more. Try again</button></div>';
+        $('#more-again').addEventListener('click', () => { box.innerHTML = ''; watchMore(); });
+        return;
+      }
       const add = (r && r.items || []).filter((x) => isListSource(src) ? x.type === 'playlist' : x.type === 'track');
       const seen = new Set(S.results.map((x) => x.id));
       S.results = S.results.concat(add.filter((x) => !seen.has(x.id)));
       S.next = r && r.next;
       S.cache[src + '|' + q.toLowerCase()] = { items: S.results, next: S.next };
+      if (!$('#search-more')) return; // the page shows something else now
       const scroll = $('#view-search').scrollTop;
       renderSearchBody();
       $('#view-search').scrollTop = scroll;
@@ -1187,7 +1214,7 @@
     const name = (nick && nick !== 'User' ? nick : String(fileName || '').replace(/\.rfacc$/i, '')) || 'Desktop account';
     return {
       name: name.slice(0, 40),
-      data: { liked: liked.map(slim), playlists, history, stats: st, progress: { rank, badges, ascended: rank === RANKS.length - 1 }, albums: [], searches: [], trims: hooks.importTrims ? hooks.importTrims(parse(ls.riff_track_trims)) : {}, playback: hooks.importRecap ? hooks.importRecap(data && data.indexedDB && data.indexedDB.playback) : {} },
+      data: { liked: liked.map(slim), playlists, history, stats: st, progress: { rank, badges, ascended: rank >= LARPER }, albums: [], searches: [], trims: hooks.importTrims ? hooks.importTrims(parse(ls.riff_track_trims)) : {}, playback: hooks.importRecap ? hooks.importRecap(data && data.indexedDB && data.indexedDB.playback) : {} },
       avatar: /^data:image\//.test(ls.riff_user_avatar || '') && ls.riff_user_avatar.length < 400000 ? ls.riff_user_avatar : ''
     };
   }
@@ -1386,6 +1413,7 @@
   }
 
   // ================================================================ you
+  let hellwakeBox = null;
   function renderYou() {
     const v = $('#view-you');
     const rp = rankProgress();
@@ -1393,8 +1421,8 @@
     const THEMES = [['midnight', '#9a6bff', '#6366f1'], ['lilac', '#a77dff', '#7b4ff0'], ['blurple', '#6874f5', '#4a55e0'], ['aurora', '#16d6a4', '#3f8fd0'], ['ocean', '#1e88e5', '#1557b0'], ['sunset', '#ff6b62', '#ff3d7f'], ['ember', '#ff5a1f', '#7a1d06'], ['chrome', '#d6dade', '#2d2d33'], ['ink', '#e9e3f2', '#6c6478']];
     v.innerHTML = `
       <div class="you-hero">
-        <span class="em">${emblem(rp.cur.id)}</span>
-        <div class="kicker" style="color:${rp.cur.accent};margin-top:10px">Rank ${rankNo(rp.i)} of 7</div>
+        <span class="em" id="you-emblem">${emblem(rp.cur.id)}</span>
+        <div class="kicker" style="color:${rp.cur.accent};margin-top:10px">Rank ${rankNo(rp.i)} of ${RANKS.length}</div>
         <div class="rank-name">${esc(rp.cur.title)}</div>
         <div class="bar"><span style="width:${rp.pct}%"></span></div>
         <div class="rank-meta" style="margin-top:6px">${rp.nxt ? `${hours(rp.left)} of listening to ${esc(rp.nxt.title)}` : 'The pinnacle. Music is what feeds our Soul.'}</div>
@@ -1405,7 +1433,7 @@
         <div class="stat"><b style="font-size:15px;line-height:24px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(ta ? ta.key : '—')}</b><span>top artist</span></div>
       </div>
       <div class="h2">Rank ladder</div>
-      <div class="ladder">${RANKS.map((r, i) => `<div class="ladder-row${i > rp.i ? ' locked' : ''}${i === rp.i ? ' current' : ''}"><span class="em">${emblem(r.id, i > rp.i)}</span><div class="grow"><div class="no">Rank ${rankNo(i)}</div><div class="nm" style="color:${i <= rp.i ? r.accent : 'inherit'}">${esc(r.title)}</div></div><div class="req">${r.at === 0 ? 'Start' : (r.at / 60) + ' h'}</div></div>`).slice().reverse().join('')}</div>
+      <div class="ladder">${RANKS.map((r, i) => `<div class="ladder-row${i > rp.i ? ' locked' : ''}${i === rp.i ? ' current' : ''}" data-rank="${r.id}"><span class="em">${emblem(r.id, i > rp.i)}</span><div class="grow"><div class="no">Rank ${rankNo(i)}</div><div class="nm" style="color:${i <= rp.i ? r.accent : 'inherit'}">${esc(r.title)}</div></div><div class="req">${r.at === 0 ? 'Start' : (r.at / 60) + ' h'}</div>${i <= rp.i && i >= LARPER ? `<button class="replay" data-replay="${r.id}">Replay</button>` : ''}</div>`).slice().reverse().join('')}</div>
       <div class="h2">Badges</div>
       <div class="badges">${BADGES.map((b) => { const best = b.best(); const pct = clamp(((best && best.sec) || 0) / b.goal * 100, 0, 100); const earned = progressFlags.badges.includes(b.id) || pct >= 100; return `<div class="badge${earned ? ' earned' : ''}"><div class="medal"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${b.icon}</svg></div><div class="nm">${esc(b.name)}</div><div class="need">${esc(b.need)}</div><div class="bar"><span style="width:${pct}%"></span></div></div>`; }).join('')}</div>
       <div class="h2">Accounts</div>
@@ -1446,6 +1474,12 @@
         <button class="set-row" id="set-clear"><div class="grow"><div class="t" style="color:var(--danger)">Clear listening history</div><div class="d">Stats and ranks are kept</div></div>${icon('trash')}</button>
       </div>
       <p class="about">Soulleak for Android ${NATIVE ? '' : '(browser preview)'}<br>Based on Soulleak by Ali Hayani Mounir and Riff by rootscripts.<br>Streams through NewPipeExtractor (GPLv3). Stats stay on this phone.</p>`;
+    if (rp.cur.id === 'hellwake') { // the living badge moves into the new page instead of starting over
+      if (!hellwakeBox) { hellwakeBox = document.createElement('span'); hellwakeBox.className = 'em is-hellwake'; }
+      $('#you-emblem').replaceWith(hellwakeBox);
+      if (!hellwakeBox.firstChild) window.SoulleakHellwake.hero(hellwakeBox);
+    }
+    $$('[data-replay]', v).forEach((b) => b.addEventListener('click', () => (b.dataset.replay === 'hellwake' ? window.SoulleakHellwakeRite.replay() : ascend(true))));
     $$('[data-theme]', v).forEach((b) => b.addEventListener('click', () => { if (settings.look) settings.look.accent = ''; setTheme(b.dataset.theme); $$('[data-theme]', v).forEach((x) => x.classList.toggle('active', x === b)); }));
     $('#set-autoplay').addEventListener('click', (e) => { settings.autoplay = !settings.autoplay; saveSettings(); e.currentTarget.querySelector('.switch').classList.toggle('on', settings.autoplay); call('setAutoplay', { enabled: settings.autoplay }); });
     $('#set-fx').addEventListener('click', openEffects);
@@ -2069,7 +2103,7 @@
   }
   window.SL = {
     Soul, Cap, NATIVE, $, $$, esc, icon, clamp, debounce, uid, fmt, hours, songs, art, img, slim, toast, raw, store, lib, saveLib, settings, saveSettings, stats,
-    hooks, call, current, livePos, P, Q, playList, playInserted, addToQueue, togglePlay, trackRows, lists, detailHead, bindDetailActions, pushDetail, showDetail, goBack, showTab, nav,
+    LARPER, ceremonyBusy, checkHellwake, activeAccount, hooks, call, current, livePos, P, Q, playList, playInserted, addToQueue, togglePlay, trackRows, lists, detailHead, bindDetailActions, pushDetail, showDetail, goBack, showTab, nav,
     openSheet, closeSheet, item, copyText, openPlayer, closePlayer, openTrackMenu, renderYou, renderLibrary, renderPlayer, renderHome, fetchLyrics, matchUrl, fromDesktopTrack, spotifyList, parseSpotifyLink,
     spConnected, spGet, spTrack, openSpotifySheet, toggleLike, ACCOUNT_KEYS, RANKS, addAccount, saveAccounts, currentAccount, runSearch, S, isVideoId, fillCovers, queueSongs, openAddToPlaylist, added, searchFor, sortTracks, findTracks, activeAccountId: () => activeAccount, accounts: () => accounts, switchAccount, progress: progressFlags, rankIndexFor, renderRankChip, isLiked, refreshLikes, sheetOpen, slimAt: (t) => Object.assign(slim(t), t.at ? { at: t.at } : {}),
     muteClick() { suppressClick = true; setTimeout(() => { suppressClick = false; }, 350); },

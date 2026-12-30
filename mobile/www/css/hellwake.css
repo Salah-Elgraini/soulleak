@@ -1,0 +1,174 @@
+/* Hellwake, the New Year card and the yearly Soul Playback. Mostly from the desktop app. */
+/* Hellwake, the top rank: its badge (hellwake.js). The living badge must not sit in a parent with overflow: hidden: its fire reaches
+   about two thirds of the badge's size above it and a little less than half to each side. */
+.vmp { position: relative; display: block; width: 100%; height: 100%; }
+.vmp-l { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.vmp i { position: absolute; display: block; pointer-events: none; }
+.vmp .vmp-aura { left: 1.5%; top: 3%; width: 97%; height: 97%; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 77, 61, 0.42), rgba(179, 18, 42, 0.16) 62%, rgba(179, 18, 42, 0)); }
+
+.vmp-hero { --vmp-hot: #ff3b1f; --vmp-core: #ffd4b8; isolation: isolate; -webkit-tap-highlight-color: transparent; }
+.vmp-hero canvas { position: absolute; left: -43.75%; top: -57.8125%; width: 187.5%; height: 187.5%; pointer-events: none; }
+/* Darkens the middle of the ring, so the fire stays behind the eye. */
+.vmp .vmp-hollow { left: 4.7%; top: 6.25%; width: 90.6%; height: 90.6%; border-radius: 50%; background: radial-gradient(closest-side, rgba(7, 2, 5, 0.94) 55%, rgba(7, 2, 5, 0.55) 82%, rgba(7, 2, 5, 0)); }
+/* The opening between the brow and the lower lid, a hair larger so its edge hides under both. */
+.vmp-eye { position: absolute; inset: 0; clip-path: polygon(10.9% 52.3%, 28.1% 40.6%, 50% 36.7%, 71.9% 40.6%, 89.1% 52.3%, 71.1% 65.2%, 50% 70.9%, 28.9% 65.2%); }
+.vmp-gaze { position: absolute; inset: 0; }
+.vmp-pupil { transform-box: view-box; transform-origin: 50% 54%; }
+.vmp .vmp-heat { left: 37.3%; top: 40.4%; width: 25.4%; height: 25.4%; border-radius: 50%; opacity: 0.25; background: radial-gradient(circle at 50% 58%, rgba(255, 214, 160, 0.95), rgba(255, 110, 60, 0.4) 45%, rgba(255, 81, 64, 0) 72%); }
+.vmp .vmp-moon { width: 15%; height: 15%; margin: -7.5% 0 0 -7.5%; border-radius: 50%; opacity: 0; background: radial-gradient(closest-side, transparent 38%, var(--vmp-core) 48%, var(--vmp-hot) 58%, transparent); }
+.vmp-ray { opacity: 0; }
+.vmp-hero.is-live .vmp-gaze, .vmp-hero.is-live .vmp-glint, .vmp-hero.is-live .vmp-pupil { will-change: transform; }
+
+/* Its unlock ceremony (hellwake-rite.js). Movement is transform / opacity or the one canvas. */
+.vr { position: fixed; inset: 0; z-index: 2147482000; overflow: hidden; color: #ffe9dc; background: radial-gradient(ellipse at 50% 40%, rgba(2, 1, 4, 0.95), rgba(2, 1, 4, 0.99) 70%); opacity: 0; transition: opacity 0.35s ease; }
+.vr.is-in { opacity: 1; }
+.vr.is-out { opacity: 0; pointer-events: none; }
+.vr-stage { position: absolute; inset: 0; }
+.vr-fx { position: absolute; left: -32px; top: -32px; width: calc(100% + 64px); height: calc(100% + 64px); pointer-events: none; }
+.vr-card { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 12vh 20px var(--sab); text-align: center; }
+.vr-badge { position: relative; width: min(290px, 32vh); height: min(290px, 32vh); flex: none; opacity: 0; }
+/* No fire until it wakes. */
+.vr:not(.is-lit) :is(.vmp-aura, .vr-badge canvas) { visibility: hidden; }
+.vr-text { position: relative; z-index: 1; margin-top: min(40px, 4vh); }
+.vr-over { font: 600 clamp(15px, 1.5vw, 20px)/1 var(--display); letter-spacing: 0.34em; margin-right: -0.34em; color: #ff9a82; opacity: 0; }
+.vr-name { margin: min(14px, 1.6vh) 0 0; font: 800 clamp(40px, min(15.5vw, 19vh), 176px)/0.95 var(--display); letter-spacing: 0.02em; color: #ffe2d2; text-shadow: 0 0 26px rgba(255, 59, 31, 0.6), 0 0 80px rgba(176, 28, 47, 0.55); }
+.vr-name span { display: inline-block; opacity: 0; }
+.vr-line { margin: min(16px, 2vh) 0 0; font-size: clamp(15px, 1.5vw, 20px); color: rgba(255, 233, 220, 0.8); opacity: 0; }
+.vr-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: min(28px, 3vh); opacity: 0; visibility: hidden; }
+.vr-btn { height: 46px; padding: 0 24px; border-radius: 10px; border: 1px solid rgba(255, 154, 130, 0.35); background: rgba(255, 90, 64, 0.08); color: #ffe9dc; font: 600 15px/1 var(--display); cursor: pointer; transition: background-color 0.15s ease, border-color 0.15s ease; }
+.vr-btn:hover { background: rgba(255, 90, 64, 0.2); border-color: rgba(255, 154, 130, 0.7); }
+.vr-btn.is-main { background: #b9231f; border-color: #ff7a66; color: #fff; }
+.vr-btn.is-main:hover { background: #cf2d26; }
+.vr-btn:focus-visible { outline: 2px solid #ffd4b8; outline-offset: 3px; }
+.vr.is-over .vr-over { animation: vrStamp 0.42s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.vr.is-name .vr-name span { animation: vrDrop 0.5s cubic-bezier(0.16, 1, 0.3, 1) both; animation-delay: calc(var(--i) * 70ms); }
+.vr.is-line .vr-line { animation: vrStamp 0.6s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.vr.is-done .vr-actions { visibility: visible; animation: vrStamp 0.5s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.vr.is-calm .vr-badge { opacity: 1; }
+.vr.is-calm :is(.vr-over, .vr-name span, .vr-line, .vr-actions) { opacity: 1; animation: none !important; }
+@keyframes vrStamp { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes vrDrop { 0% { opacity: 0; transform: translateY(-70%) scale(1.7); } 60% { opacity: 1; transform: translateY(4%) scale(0.97); } 100% { opacity: 1; transform: none; } }
+
+/* On the phone: the living badge on the You tab, with room for its fire. */
+.you-hero .em.is-hellwake { width: 132px; height: 132px; margin: 84px 0 14px; }
+.you-hero:has(.is-hellwake) > :not(.em) { position: relative; z-index: 1; }
+.ladder-row[data-rank="hellwake"]:not(.locked) { border-color: rgba(255, 90, 64, 0.42); }
+.replay { margin-left: 8px; padding: 6px 11px; border-radius: 99px; background: var(--surface-3); color: var(--text); font-size: 12px; font-weight: 700; }
+
+/* ---- New Year countdown and celebration (new-year.js) ---- */
+.sl-ny-pill {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: relative;
+  height: 44px;
+  margin: 14px 2px 14px;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line-2);
+  background: var(--surface);
+  color: var(--muted);
+  font: 500 12px/1 var(--font);
+  white-space: nowrap;
+}
+.sl-ny-pill[hidden] { display: none; }
+.sl-ny-hat { position: absolute; top: -18px; right: -8px; width: 32px; transform: rotate(12deg); pointer-events: none; }
+/* Falls around and across the box, behind its text; the right-hand flakes keep above or below the digits, where a dot
+   would read as part of the time. With motion off the flakes simply stay where they are. */
+.sl-ny-label { position: relative; z-index: 1; }
+.sl-ny-snow { position: absolute; inset: -14px 0 -8px; pointer-events: none; }
+.sl-ny-snow i { position: absolute; border-radius: 50%; background: #f4f1ff; opacity: 0.55; animation: slNySnow 5s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .sl-ny-snow i { animation: none; } }
+@keyframes slNySnow {
+  0% { transform: translate(0, -14px); opacity: 0; }
+  25%, 65% { opacity: 0.8; }
+  100% { transform: translate(var(--drift), 20px); opacity: 0; }
+}
+.sl-ny-clock { position: relative; z-index: 1; display: inline-grid; place-items: center; }
+#new-year-time { display: inline-block; font: 600 14px/1 var(--display); font-variant-numeric: tabular-nums; color: var(--text); }
+.sl-ny-pill.last #new-year-time { min-width: 24px; font-size: 20px; text-align: center; }
+.sl-ny-ring { position: absolute; width: 28px; height: 28px; border-radius: 50%; border: 1.5px solid var(--accent); opacity: 0; pointer-events: none; }
+.sl-ny-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+.sl-ny {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 16px;
+  border: 0;
+  overflow: hidden;
+  background: rgba(5, 4, 10, 0.62);
+  backdrop-filter: blur(8px);
+  opacity: 1;
+  transition: opacity 0.18s ease;
+}
+.sl-ny[open] { display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; animation: slNyFade 0.3s ease; }
+.sl-ny::backdrop { background: none; }
+.sl-ny.closing { opacity: 0; pointer-events: none; }
+.sl-ny canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; color: var(--accent); }
+.sl-ny-card {
+  position: relative;
+  box-sizing: border-box;
+  width: min(408px, 100%);
+  padding: 28px 24px 20px;
+  border-radius: 20px;
+  background: rgba(12, 12, 18, 0.98);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 32px 80px rgba(0, 0, 0, 0.7), 0 0 64px color-mix(in srgb, var(--accent) 16%, transparent);
+  color: #e9e5f5;
+  text-align: center;
+  outline: none;
+  animation: slNyRise 0.7s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+/* A 1 px ring cut out with a mask; the highlight slides in once and settles near the corner. */
+.sl-ny-rim {
+  position: absolute;
+  inset: 0;
+  padding: 1px;
+  border-radius: inherit;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--accent) 34%, transparent);
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  pointer-events: none;
+}
+.sl-ny-rim::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(115deg, transparent 24%, rgba(196, 178, 255, 0.55) 44%, rgba(240, 223, 180, 0.45) 54%, transparent 76%);
+  transform: translateX(-30%);
+  opacity: 0.6;
+  animation: slNySweep 1.5s 0.25s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+.sl-ny-close { position: absolute; top: 12px; right: 12px; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 10px; background: none; color: rgba(233, 229, 245, 0.6); cursor: pointer; }
+.sl-ny-close:hover { background: rgba(255, 255, 255, 0.07); color: #fff; }
+.sl-ny-eyebrow { margin-bottom: 20px; font: 500 11px/16px var(--font); letter-spacing: 0.14em; color: rgba(233, 229, 245, 0.62); }
+.sl-ny-card h2 { margin: 0 0 12px; font: 600 32px/1.15 var(--display); letter-spacing: -0.02em; color: #fff; text-wrap: balance; }
+.sl-ny-card p { margin: 0 0 24px; font: 400 15px/1.6 var(--font); color: rgba(233, 229, 245, 0.82); text-wrap: balance; }
+.sl-ny-rank { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 24px; padding-top: 16px; border-top: 1px solid rgba(233, 229, 245, 0.08); font: 500 12px/1 var(--font); color: rgba(233, 229, 245, 0.62); }
+.sl-ny-rank[hidden] { display: none; }
+.sl-ny-rank .ob-emblem { width: 24px; height: 24px; }
+.sl-ny-btn { height: 44px; padding: 0 28px; border: 0; border-radius: 12px; background: #efecf8; color: #14111f; font: 600 14px/1 var(--font); cursor: pointer; }
+.sl-ny-btn:hover { background: #fff; }
+.sl-ny-card button:focus-visible { outline: 2px solid var(--accent) !important; outline-offset: 3px; }
+@keyframes slNyFade { from { opacity: 0; } }
+@keyframes slNyRise { from { opacity: 0; transform: translateY(20px) scale(0.96); } }
+@keyframes slNySweep { from { transform: translateX(-100%); opacity: 0; } }
+/* Reduced motion: a calm fade and a still highlight on the rim. */
+@media (prefers-reduced-motion: reduce) {
+  .sl-ny-card { animation: slNyFade 0.4s ease; }
+  .sl-ny-rim::before { animation: none; }
+}
+
+/* Soul Playback: the year */
+.recap-facts { display: flex; flex-wrap: wrap; gap: 14px 30px; margin: 18px 0 0; }
+.recap-facts dt { font-size: 12.5px; color: var(--muted); } .recap-facts dd { margin: 3px 0 0; font-weight: 700; }
+.recap-bars { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 5px; margin: 12px 0 8px; }
+.recap-bars button { padding: 0; color: var(--muted); font-size: 10.5px; text-align: center; }
+.recap-bars span { display: flex; align-items: flex-end; height: 110px; margin-bottom: 7px; border-bottom: 1px solid var(--line-2); }
+.recap-bars i { width: 100%; border-radius: 4px 4px 0 0; background: color-mix(in srgb, var(--accent) 40%, transparent); }
+.recap-bars .peak i { background: var(--accent); } .recap-bars .peak { color: var(--text); font-weight: 700; }

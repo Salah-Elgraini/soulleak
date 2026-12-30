@@ -13,7 +13,7 @@ The Soulleak music client, rebuilt as a standalone Android app. It needs no PC, 
 - **Gapless queue**: the next song is resolved while the current one plays. Up next, play next, add to queue, shuffle, repeat one or all, and **autoplay** that keeps going with similar songs.
 - **Audio presets** from the desktop app: Slowed + reverb, Nightcore, Sped up, Daycore and Bass boosted, plus speed, pitch, reverb and bass sliders, and **Bass Enhance**, which stays on with any preset.
 - **Synced lyrics** from LRCLIB (the same source as desktop). Tap a line to jump to it; right-to-left scripts are supported.
-- **The 7-tier rank ladder and badges**, using the same thresholds and emblems as desktop, counted from real playback time, plus the True Larper Ascension screen.
+- **The 8-tier rank ladder and badges**, using the same thresholds and emblems as desktop, counted from real playback time, plus the True Larper and Hellwake ceremonies.
 - **Library**: liked songs, your playlists, saved albums, recently played.
 - **Accounts**: several accounts on one phone, each with its own library, history, stats and rank. **Import a desktop account** from its `.rfacc` export (playlists, liked songs, history, listening time and rank come over; local files don't).
 - **Spotify**: search Spotify and see Spotify playlists in Soul Search after connecting with your own free Spotify developer Client ID (same as desktop). **Import a Spotify playlist or album by link** works without connecting (first 100 songs). Spotify songs play from their YouTube Music match.

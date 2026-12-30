@@ -146,8 +146,11 @@
       c.n = (c.n || 0) + 1; c.rows[c.session] = { vault_data: JSON.parse(a.vault), updated_at: 't' + c.n + '-' + Date.now() }; clSave(c);
       return { ok: true, updatedAt: c.rows[c.session].updated_at };
     }),
-    async appInfo() { return { version: localStorage.getItem('mock_version') || '1.3.0' }; },
+    async appInfo() { return { version: localStorage.getItem('mock_version') || '1.3.0', quietUpdates: !!window.__quiet }; },
     async installUpdate(a) { window.__installed = a; for (let i = 1; i <= 5; i++) { await wait(60); emit('update', { fraction: i / 5 }); } if (window.__updateFails) throw new Error(window.__updateFails); const need = !window.__allowed; window.__allowed = true; return { needsPermission: need }; },
+    async duck(a) { window.__duck = a; },
+    async shareImage(a) { window.__shared = a.data; },
+    async image() { throw new Error('no cover'); },
     async soundcloudKey() { return { id: 'mockclientid' }; }
   });
 })();
